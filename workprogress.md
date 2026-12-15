@@ -4,21 +4,21 @@
 
 ---
 
-## Week 1: Setup and scope  *(Not started)*
+## Week 1: Setup and scope  *(In progress)*
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
 | GPU training works (Colab/WSL2); toy model trained | P1 | ☐ | |
-| Git repo + Android Studio Compose project (min SDK 26) | P2 | ☐ | |
+| Git repo + Android Studio Compose project (min SDK 26) | P2 | ✅ | Commit 1b7d4ad |
 | Clinical reviewer + herpetology contact booked | P3 | ☐ | |
 | SnakeCLEF metadata downloaded; India filter checked | P1 | ☐ | |
-| Emergency screen UI: Call 108 button (dial intent) | P2 | ☐ | |
+| Emergency screen UI: Call 108 button (dial intent) | P2 | ✅ | Commit 1b7d4ad |
 | Indian national snakebite protocol read; first-aid steps listed with page refs | P3 | ☐ | |
 | Usable Indian images per class group counted; licences recorded | P1 | ☐ | |
-| First-aid text in one content file (draft) | P2 | ☐ | |
+| First-aid text in one content file (draft) | P2 | ✅ | res/raw/first_aid_content.json |
 | Class groups agreed with faculty | P3 | ☐ | |
 | Go/no-go note on image counts per group | P1 | ☐ | |
-| App runs on real phone in airplane mode | P2 | ☐ | |
+| App runs on real phone in airplane mode | P2 | 🔄 | Build & install needed |
 | One-page project scope drafted | P3 | ☐ | |
 | **Fri Exit Test:** Emergency screen offline on phone; toy model trained; scope agreed | All | ☐ | |
 

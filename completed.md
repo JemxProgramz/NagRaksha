@@ -9,7 +9,11 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Git repo + Android Studio Compose project (min SDK 26) | P2 | 2026-12-15 | Commit 1b7d4ad |
+| Emergency screen UI: Call 108 button (dial intent) | P2 | 2026-12-15 | Commit 1b7d4ad |
+| First-aid text in one content file (draft) | P2 | 2026-12-15 | res/raw/first_aid_content.json |
+| Unit tests for handover data | P2 | 2026-12-15 | HandoverDataTest.kt |
+| High-contrast emergency theme & safety warning | P2 | 2026-12-15 | Commit 1b7d4ad |
 
 ---
 
