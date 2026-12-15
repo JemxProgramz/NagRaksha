@@ -1,0 +1,51 @@
+# Gradle
+.gradle/
+build/
+*/build/
+!gradle-wrapper.jar
+
+# Local configuration
+local.properties
+*.local.properties
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.hprof
+*.jks
+*.keystore
+*.keystore.*
+*.store
+*.store.*
+*.key
+*.key.*
+keystore.properties
+
+# Generated
+generated/
+captures/
+
+# Kotlin
+*.kt.metadata
+
+# Logs
+*.log
+
+# Test reports
+test-results/
+reports/

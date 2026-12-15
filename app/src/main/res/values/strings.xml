@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">NagRaksha</string>
+    <string name="emergency_title">SNAKEBITE EMERGENCY</string>
+    <string name="call_108">Call 108</string>
+    <string name="call_108_desc">Dial emergency ambulance immediately</string>
+    <string name="first_aid_title">FIRST AID STEPS</string>
+    <string name="first_aid_step_1">1. Stay calm. Move away from the snake. Do NOT try to catch or kill it.</string>
+    <string name="first_aid_step_2">2. Call 108 (ambulance) or go to the nearest hospital IMMEDIATELY.</string>
+    <string name="first_aid_step_3">3. Keep the bitten limb still and at or below heart level. Remove tight jewellery/clothing near the bite.</string>
+    <string name="first_aid_step_4">4. Do NOT apply tourniquet, cut the wound, suck venom, apply ice, or use electric shock.</string>
+    <string name="first_aid_step_5">5. Do NOT give food, water, alcohol, or traditional remedies.</string>
+    <string name="first_aid_step_6">6. Note the time of bite. Watch for: drooping eyelids, bleeding, trouble breathing, spreading swelling.</string>
+    <string name="first_aid_step_7">7. Tell the doctor: time of bite, snake description (if seen), symptoms so far.</string>
+    <string name="handover_title">HANDOVER CARD</string>
+    <string name="bite_time_label">Time of bite:</string>
+    <string name="symptoms_label">Symptoms observed:</string>
+    <string name="symptom_drooping_eyelids">Drooping eyelids (ptosis)</string>
+    <string name="symptom_bleeding">Bleeding (gums, nose, wound won\'t clot)</string>
+    <string name="symptom_trouble_breathing">Trouble breathing</string>
+    <string name="symptom_spreading_swelling">Spreading swelling</string>
+    <string name="symptom_nausea">Nausea / vomiting</string>
+    <string name="symptom_blurred_vision">Blurred vision</string>
+    <string name="photo_label">Snake photo (optional):</string>
+    <string name="model_guess_label">Model guess:</string>
+    <string name="take_photo">Take photo</string>
+    <string name="choose_gallery">Choose from gallery</string>
+    <string name="clear_case">Clear case</string>
+    <string name="confirm_clear">Delete photo and all entered data?</string>
+    <string name="yes_clear">Yes, clear</string>
+    <string name="cancel">Cancel</string>
+    <string name="about_title">About NagRaksha</string>
+    <string name="about_text">Snakebite first-aid reference for India. This app provides emergency guidance only. It does NOT diagnose or replace medical care. Always call 108 or go to a hospital immediately after a snakebite.</string>
+    <string name="safety_warning">⚠ This app never says a snake is safe, harmless, or non-venomous. The model only adds information — it never lowers urgency.</string>
+    <string name="content_authority">com.nagraksha.firstaid.provider</string>
+</resources>

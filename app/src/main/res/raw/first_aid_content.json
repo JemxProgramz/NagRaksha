@@ -1,0 +1,67 @@
+{
+  "version": "1.0",
+  "lastReviewed": "2026-12-15",
+  "reviewedBy": "Pending clinical sign-off",
+  "protocolSource": "Indian National Snakebite Management Protocol (WHO SEARO / NVBDCP)",
+  "steps": [
+    {
+      "id": 1,
+      "order": 1,
+      "text": "Stay calm. Move away from the snake. Do NOT try to catch or kill it.",
+      "protocolRef": "Section 2.1"
+    },
+    {
+      "id": 2,
+      "order": 2,
+      "text": "Call 108 (ambulance) or go to the nearest hospital IMMEDIATELY.",
+      "protocolRef": "Section 2.2"
+    },
+    {
+      "id": 3,
+      "order": 3,
+      "text": "Keep the bitten limb still and at or below heart level. Remove tight jewellery/clothing near the bite.",
+      "protocolRef": "Section 2.3"
+    },
+    {
+      "id": 4,
+      "order": 4,
+      "text": "Do NOT apply tourniquet, cut the wound, suck venom, apply ice, or use electric shock.",
+      "protocolRef": "Section 2.4 (Contraindications)"
+    },
+    {
+      "id": 5,
+      "order": 5,
+      "text": "Do NOT give food, water, alcohol, or traditional remedies.",
+      "protocolRef": "Section 2.5 (Contraindications)"
+    },
+    {
+      "id": 6,
+      "order": 6,
+      "text": "Note the time of bite. Watch for: drooping eyelids, bleeding, trouble breathing, spreading swelling.",
+      "protocolRef": "Section 3.1 (Monitoring)"
+    },
+    {
+      "id": 7,
+      "order": 7,
+      "text": "Tell the doctor: time of bite, snake description (if seen), symptoms so far.",
+      "protocolRef": "Section 4.1 (Handover)"
+    }
+  ],
+  "urgentSymptoms": [
+    "drooping_eyelids",
+    "bleeding",
+    "trouble_breathing",
+    "spreading_swelling"
+  ],
+  "doNotList": [
+    "Do not apply a tourniquet or tight ligature",
+    "Do not cut or incise the bite wound",
+    "Do not attempt to suck out venom",
+    "Do not apply ice or cold packs",
+    "Do not use electric shock",
+    "Do not give anything by mouth (food, water, alcohol, herbs)",
+    "Do not apply traditional remedies or pastes",
+    "Do not elevate the limb above heart level",
+    "Do not chase or try to catch the snake"
+  ]
+}

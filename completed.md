@@ -1,0 +1,108 @@
+# Completed Tasks — Snakebite First-Aid App
+
+> Move tasks here from `workprogress.md` when **fully done** (code merged, tested, and demoed).
+> Keep the same table format for traceability.
+
+---
+
+## Week 1: Setup and scope
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 2: Data pipeline and handover card
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 3: Baseline model and photo flow
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 4: Fine-tuning and hospital screen
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 5: Not-a-snake class and hard cases
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 6: Calibration, model integration and GATE 1
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 7: Improvement and budget phones
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 8: Freeze and GATE 2
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 9: Evaluation
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 10: Bug fixes and sign-off
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 11: Release and report
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## Week 12: Buffer and submission
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| | | | |
+
+---
+
+## How to use
+1. When a task in `workprogress.md` reaches **Done** (code merged, tested, demoed on Friday), copy its row here.
+2. Fill in **Completed** date and **Notes / Commit** (PR link, commit hash, or brief note).
+3. In `workprogress.md`, change the task's status to `✅ Done` and optionally add a strikethrough.
+4. At each Friday demo, review this file to show cumulative progress.
