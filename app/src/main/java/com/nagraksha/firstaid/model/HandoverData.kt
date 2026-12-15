@@ -1,6 +1,7 @@
 package com.nagraksha.firstaid.model
 
 import android.net.Uri
+import com.nagraksha.firstaid.R
 import java.io.Serializable
 import java.util.concurrent.TimeUnit
 

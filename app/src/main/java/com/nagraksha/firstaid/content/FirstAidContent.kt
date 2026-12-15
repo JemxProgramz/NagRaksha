@@ -26,13 +26,12 @@ data class FirstAidContent(
     )
 
     companion object {
-        private const val RESOURCE_ID = R.raw.first_aid_content
         private val gson = Gson()
 
         fun load(context: Context): FirstAidContent {
-            val inputStream = context.resources.openRawResource(RESOURCE_ID)
-            val json = inputStream.readText()
-            return gson.fromJson(json, FirstAidContent::class.java)
+            return context.resources.openRawResource(R.raw.first_aid_content).bufferedReader().use {
+                gson.fromJson(it, FirstAidContent::class.java)
+            }
         }
     }
 }

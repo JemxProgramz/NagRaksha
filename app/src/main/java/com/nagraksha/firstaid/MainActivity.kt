@@ -3,38 +3,35 @@ package com.nagraksha.firstaid
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,29 +39,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.model.Symptom
 import com.nagraksha.firstaid.ui.theme.NagRakshaTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
             NagRakshaTheme {
                 EmergencyScreen()
@@ -73,10 +60,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmergencyScreen() {
-    val handover by remember { mutableStateOf(HandoverData.empty()) }
+    var handover by remember { mutableStateOf(HandoverData.empty()) }
     val scrollState = rememberScrollState()
 
     Column(
@@ -110,7 +96,7 @@ fun EmergencyHeader() {
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         ),
-        elevation = 4.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Text(
             text = stringResource(R.string.emergency_title),
@@ -124,8 +110,9 @@ fun EmergencyHeader() {
 
 @Composable
 fun CallEmergencyButton() {
+    val context = LocalContext.current
     Button(
-        onClick = { context ->
+        onClick = {
             val intent = Intent(Intent.ACTION_CALL).apply {
                 data = Uri.parse("tel:108")
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -150,7 +137,7 @@ fun CallEmergencyButton() {
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError
         ),
-        shape = MaterialTheme.shapes.cornerExtraLarge
+        shape = MaterialTheme.shapes.extraLarge
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -163,7 +150,7 @@ fun CallEmergencyButton() {
                 tint = MaterialTheme.colorScheme.onError,
                 modifier = Modifier.size(32.dp)
             )
-            spacer(horizontal = 12.dp)
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.call_108),
                 fontSize = 24.sp,
@@ -179,7 +166,7 @@ fun FirstAidSteps() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        elevation = 2.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -188,7 +175,7 @@ fun FirstAidSteps() {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
-            spacer(vertical = 12.dp)
+            Spacer(Modifier.height(12.dp))
             FirstAidStep(1, R.string.first_aid_step_1)
             FirstAidStep(2, R.string.first_aid_step_2)
             FirstAidStep(3, R.string.first_aid_step_3)
@@ -230,7 +217,7 @@ fun HandoverCard(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        elevation = 2.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Title row with clear button
@@ -244,7 +231,7 @@ fun HandoverCard(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                IconButton(onClick = { showClearConfirm(onUpdate) }) {
+                IconButton(onClick = { onUpdate(HandoverData.empty()) }) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = stringResource(R.string.clear_case),
@@ -252,7 +239,7 @@ fun HandoverCard(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
                     )
                 }
             }
-            spacer(vertical = 12.dp)
+            Spacer(Modifier.height(12.dp))
 
             // Bite time
             Row(
@@ -273,7 +260,7 @@ fun HandoverCard(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
                     else MaterialTheme.colorScheme.onSurface
                 )
             }
-            spacer(vertical = 16.dp)
+            Spacer(Modifier.height(16.dp))
 
             // Symptoms checklist
             Text(
@@ -281,17 +268,17 @@ fun HandoverCard(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
-            spacer(vertical = 8.dp)
+            Spacer(Modifier.height(8.dp))
             SymptomChecklist(
                 selectedSymptoms = handover.symptoms,
                 onChange = { newSymptoms ->
                     onUpdate(handover.copy(symptoms = newSymptoms))
                 }
             )
-            spacer(vertical = 16.dp)
+            Spacer(Modifier.height(16.dp))
 
             // Photo + model guess placeholder
-            HandoverPhotoSection(handover = handover, onUpdate = onUpdate)
+            HandoverPhotoSection(handover = handover)
         }
     }
 }
@@ -312,12 +299,12 @@ fun SymptomChecklist(selectedSymptoms: Set<Symptom>, onChange: (Set<Symptom>) ->
                     onCheckedChange = { checked ->
                         onChange(if (checked) selectedSymptoms + symptom else selectedSymptoms - symptom)
                     },
-                    colors = androidx.compose.material3.CheckboxDefaults.colors(
+                    colors = CheckboxDefaults.colors(
                         checkedColor = MaterialTheme.colorScheme.primary,
                         uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
-                spacer(horizontal = 12.dp)
+                Spacer(Modifier.width(12.dp))
                 Text(
                     text = stringResource(symptom.labelRes),
                     fontSize = 16.sp,
@@ -340,30 +327,29 @@ fun SymptomChecklist(selectedSymptoms: Set<Symptom>, onChange: (Set<Symptom>) ->
         }
     }
 }
-
 @Composable
-fun HandoverPhotoSection(handover: HandoverData, onUpdate: (HandoverData) -> Unit) {
+fun HandoverPhotoSection(handover: HandoverData) {
     Column {
         Text(
             text = stringResource(R.string.photo_label),
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium
         )
-        spacer(vertical = 8.dp)
+        Spacer(Modifier.height(8.dp))
 
         // Photo placeholder - will wire to camera/gallery in Week 3
-        androidx.compose.foundation.Card(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(200.dp)
                 .padding(vertical = 8.dp),
-            colors = androidx.compose.material3.CardDefaults.cardColors(
+            colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         ) {
-            androidx.compose.foundation.layout.Box(
+            Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = androidx.compose.ui.Alignment.Center
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Photo placeholder\n(Camera/Gallery in Week 3)",
@@ -376,7 +362,7 @@ fun HandoverPhotoSection(handover: HandoverData, onUpdate: (HandoverData) -> Uni
 
         // Model guess placeholder
         if (handover.modelGuess != null) {
-            spacer(vertical = 12.dp)
+            Spacer(Modifier.height(12.dp))
             Row {
                 Text(
                     text = stringResource(R.string.model_guess_label),
@@ -395,13 +381,6 @@ fun HandoverPhotoSection(handover: HandoverData, onUpdate: (HandoverData) -> Uni
 }
 
 @Composable
-fun showClearConfirm(onUpdate: (HandoverData) -> Unit) {
-    // In a real implementation, this would show a dialog
-    // For now, just clear directly with a visual cue
-    onUpdate(HandoverData.empty())
-}
-
-@Composable
 fun SafetyWarning() {
     Card(
         modifier = Modifier
@@ -411,7 +390,7 @@ fun SafetyWarning() {
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
-        elevation = 1.dp
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -423,7 +402,7 @@ fun SafetyWarning() {
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(24.dp).padding(top = 2.dp)
             )
-            spacer(horizontal = 12.dp)
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.safety_warning),
                 fontSize = 14.sp,
@@ -431,10 +410,4 @@ fun SafetyWarning() {
             )
         }
     }
-}
-
-// Edge-to-edge support
-@Composable
-fun ComponentActivity.enableEdgeToEdge() {
-    // Window compat handled by Activity
 }
