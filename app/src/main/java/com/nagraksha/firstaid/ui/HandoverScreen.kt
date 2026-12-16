@@ -19,8 +19,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nagraksha.firstaid.R
+import com.nagraksha.firstaid.model.ClassifierResult
+import com.nagraksha.firstaid.model.DummyClassifier
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.model.Symptom
+import com.nagraksha.firstaid.util.BlurDetector
 import java.util.Calendar
 
 @Composable
@@ -80,12 +83,13 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
             }
         }
         Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodyMedium)
-        // Photo + model guess placeholder
-        // Photo placeholder - will wire to camera/gallery in Week 3
-        // Model guess placeholder
-        data.modelGuess?.let { guess ->
-            Text(stringResource(R.string.model_guess_label) + " $guess (${(data.modelConfidence * 100).toInt()}%)")
-        }
+        
+        // Photo flow with blur check and dummy classifier
+        PhotoFlow(
+            handover = data,
+            onUpdate = onUpdate,
+            onPhotoSelected = { /* handled in PhotoFlow */ }
+        )
     }
     if (confirmClear) {
         AlertDialog(

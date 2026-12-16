@@ -36,7 +36,12 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Data loader + augmentation; MobileNetV3-Small head on frozen backbone | P1 | 2026-12-16 | scripts/train.py |
+| Photo picker flow (camera + gallery) | P2 | 2026-12-16 | ui/PhotoFlow.kt |
+| Blur check (Laplacian variance) in Kotlin | P2 | 2026-12-16 | util/BlurDetector.kt |
+| Quality gate prototype (Python OpenCV) | P1 | 2026-12-16 | scripts/quality_gate.py |
+| Retake screen (never blocks first aid) | P2 | 2026-12-16 | Dialog in PhotoFlow |
+| Dummy classifier wired into photo flow | P2 | 2026-12-16 | model/DummyClassifier.kt |
 
 ---
 

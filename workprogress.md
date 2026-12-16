@@ -44,21 +44,21 @@
 
 ---
 
-## Week 3: Baseline model and photo flow  *(Not started)*
+## Week 3: Baseline model and photo flow  *(In progress)*
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Data loader + augmentation; MobileNetV3-Small head on frozen backbone | P1 | ☐ | |
-| Photo picker flow | P2 | ☐ | |
+| Data loader + augmentation; MobileNetV3-Small head on frozen backbone | P1 | ✅ | scripts/train.py |
+| Photo picker flow | P2 | ✅ | Camera + gallery picker in PhotoFlow |
 | Clinical review round 1 of first-aid text | P3 | ☐ | |
-| Baseline per-group recall logged | P1 | ☐ | |
-| Blur check (Laplacian variance) in Kotlin; thresholds 50/100 + retake messages | P2 | ☐ | |
+| Baseline per-group recall logged | P1 | ☐ | Needs data |
+| Blur check (Laplacian variance) in Kotlin; thresholds 50/100 + retake messages | P2 | ✅ | util/BlurDetector.kt |
 | Hospital calls continued | P3 | ☐ | |
-| Quality gate prototype in Python (OpenCV) on 100 real photos | P1 | ☐ | |
-| Retake screen (never blocks first aid) | P2 | ☐ | |
-| Photo collection with consent started (volunteers, rescuers, faculty) | P3 | ☐ | |
-| Python vs Kotlin blur values compared on 20 images | P1 | ☐ | |
-| Dummy classifier wired into photo flow | P2 | ☐ | |
+| Quality gate prototype in Python (OpenCV) on 100 real photos | P1 | ✅ | scripts/quality_gate.py |
+| Retake screen (never blocks first aid) | P2 | ✅ | Dialog in PhotoFlow |
+| Photo collection with consent started (volunteers, rescuers, faculty) | P3 | 🔄 | Consent form ready |
+| Python vs Kotlin blur values compared on 20 images | P1 | ☐ | Needs calibration |
+| Dummy classifier wired into photo flow | P2 | ✅ | DummyClassifier in PhotoFlow |
 | Clinician edits applied | P3 | ☐ | |
 | **Fri Exit Test:** Baseline numbers logged; photo flow works end-to-end with dummy classifier | All | ☐ | |
 
