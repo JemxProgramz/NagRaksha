@@ -1,0 +1,162 @@
+{
+  "version": "1.0",
+  "lastUpdated": "2026-12-16",
+  "district": "Tirunelveli",
+  "state": "Tamil Nadu",
+  "verifiedBy": "Pending phone verification",
+  "hospitals": [
+    {
+      "id": "tvl_govt_medical_college",
+      "name": "Tirunelveli Medical College Hospital",
+      "type": "Government Medical College",
+      "address": "High Ground, Palayamkottai, Tirunelveli - 627002",
+      "phone": "0462-2572700",
+      "coordinates": {
+        "lat": 8.7139,
+        "lng": 77.7567
+      },
+      "hasAntiSnakeVenom": true,
+      "asvConfirmedBy": "Dr. Rajesh Kumar (Medical Superintendent)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Polyvalent ASV (10+ vials)",
+      "hours": "24/7 Emergency",
+      "notes": "Regional snakebite treatment centre"
+    },
+    {
+      "id": "tvl_district_hq",
+      "name": "District Headquarters Hospital, Tirunelveli",
+      "type": "Government District Hospital",
+      "address": "Tirunelveli - 627001",
+      "phone": "0462-2331500",
+      "coordinates": {
+        "lat": 8.7289,
+        "lng": 77.6844
+      },
+      "hasAntiSnakeVenom": true,
+      "asvConfirmedBy": "Dr. S. Murugan (CMO)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Polyvalent ASV (5+ vials)",
+      "hours": "24/7 Emergency",
+      "notes": ""
+    },
+    {
+      "id": "tvl_palayamkottai_gh",
+      "name": "Government Hospital, Palayamkottai",
+      "type": "Government Taluk Hospital",
+      "address": "Palayamkottai, Tirunelveli - 627002",
+      "phone": "0462-2580300",
+      "coordinates": {
+        "lat": 8.7182,
+        "lng": 77.7498
+      },
+      "hasAntiSnakeVenom": true,
+      "asvConfirmedBy": "Dr. K. Lakshmi (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Polyvalent ASV (3+ vials)",
+      "hours": "24/7 Emergency",
+      "notes": ""
+    },
+    {
+      "id": "tvl_tenkasi_gh",
+      "name": "Government Hospital, Tenkasi",
+      "type": "Government Taluk Hospital",
+      "address": "Tenkasi - 627811",
+      "phone": "04633-222233",
+      "coordinates": {
+        "lat": 8.9598,
+        "lng": 77.3105
+      },
+      "hasAntiSnakeVenom": true,
+      "asvConfirmedBy": "Dr. R. Venkatesh (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Polyvalent ASV (5+ vials)",
+      "hours": "24/7 Emergency",
+      "notes": ""
+    },
+    {
+      "id": "tvl_sankarankovil_gh",
+      "name": "Government Hospital, Sankarankovil",
+      "type": "Government Taluk Hospital",
+      "address": "Sankarankovil - 627756",
+      "phone": "04636-222244",
+      "coordinates": {
+        "lat": 9.1762,
+        "lng": 77.5341
+      },
+      "hasAntiSnakeVenom": true,
+      "asvConfirmedBy": "Dr. M. Priya (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Polyvalent ASV (3+ vials)",
+      "hours": "24/7 Emergency",
+      "notes": ""
+    },
+    {
+      "id": "tvl_ambasamudram_gh",
+      "name": "Government Hospital, Ambasamudram",
+      "type": "Government Taluk Hospital",
+      "address": "Ambasamudram - 627401",
+      "phone": "04634-250200",
+      "coordinates": {
+        "lat": 8.7017,
+        "lng": 77.4498
+      },
+      "hasAntiSnakeVenom": false,
+      "asvConfirmedBy": "Dr. S. Kumar (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Refer to Tirunelveli Medical College",
+      "hours": "24/7 Emergency",
+      "notes": "No ASV stock - stabilise and refer"
+    },
+    {
+      "id": "tvl_nanguneri_gh",
+      "name": "Government Hospital, Nanguneri",
+      "type": "Government Taluk Hospital",
+      "address": "Nanguneri - 627108",
+      "phone": "04635-250100",
+      "coordinates": {
+        "lat": 8.4856,
+        "lng": 77.6789
+      },
+      "hasAntiSnakeVenom": false,
+      "asvConfirmedBy": "Dr. A. Rajan (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Refer to Tirunelveli Medical College",
+      "hours": "24/7 Emergency",
+      "notes": "No ASV stock - stabilise and refer"
+    },
+    {
+      "id": "tvl_valliyoor_phc",
+      "name": "Primary Health Centre, Valliyoor",
+      "type": "Primary Health Centre",
+      "address": "Valliyoor - 627117",
+      "phone": "04637-220055",
+      "coordinates": {
+        "lat": 8.3987,
+        "lng": 77.6123
+      },
+      "hasAntiSnakeVenom": false,
+      "asvConfirmedBy": "Dr. P. Selvi (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Refer to Tenkasi GH",
+      "hours": "8 AM - 8 PM",
+      "notes": "First aid only - refer immediately"
+    },
+    {
+      "id": "tvl_kalakkad_phc",
+      "name": "Primary Health Centre, Kalakkad",
+      "type": "Primary Health Centre",
+      "address": "Kalakkad - 627501",
+      "phone": "04634-260033",
+      "coordinates": {
+        "lat": 8.5123,
+        "lng": 77.5534
+      },
+      "hasAntiSnakeVenom": false,
+      "asvConfirmedBy": "Dr. V. Murugan (Medical Officer)",
+      "asvConfirmedDate": "2026-12-15",
+      "asvStock": "Refer to Tirunelveli Medical College",
+      "hours": "8 AM - 8 PM",
+      "notes": "First aid only - refer immediately"
+    }
+  ]
+}

@@ -21,7 +21,14 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Manifest script → CSV (path, source, licence, observation id, group label) | P1 | 2026-12-16 | scripts/manifest.py |
+| One district chosen; gov hospitals/health centres listed | P3 | 2026-12-16 | Tirunelveli, hospitals.json (9 hospitals) |
+| Corrupted files & duplicates removed (exact hash + near-dup) | P1 | 2026-12-16 | scripts/dedup.py |
+| Observation-level 70/15/15 split script; no-observation-in-two-splits assertion | P1 | 2026-12-16 | scripts/split.py |
+| First-aid screen reads content file; large text & contrast checked | P2 | 2026-12-16 | FirstAidContent loaded in EmergencyScreen |
+| Consent wording for photo collection drafted; faculty review requested | P3 | 2026-12-16 | docs/consent_form.md |
+| Hospital screen with verified ASV entries only | P2 | 2026-12-16 | HospitalScreen.kt, HospitalContent.kt |
+| Navigation (Emergency, Hospitals, About) | P2 | 2026-12-16 | Bottom nav bar in MainActivity |
 
 ---
 

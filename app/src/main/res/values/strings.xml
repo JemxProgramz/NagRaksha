@@ -32,4 +32,15 @@
     <string name="about_text">Snakebite first-aid reference for India. This app provides emergency guidance only. It does NOT diagnose or replace medical care. Always call 108 or go to a hospital immediately after a snakebite.</string>
     <string name="safety_warning">⚠ This app never says a snake is safe, harmless, or non-venomous. The model only adds information — it never lowers urgency.</string>
     <string name="content_authority">com.nagraksha.firstaid.provider</string>
+
+    <!-- Hospital screen -->
+    <string name="hospital_title">NEAREST HOSPITALS WITH ASV</string>
+    <string name="hospital_disclaimer">Only phone-verified hospitals shown. ASV stock confirmed on date listed. Always call ahead. In emergency, call 108.</string>
+    <string name="call_hospital">Call Hospital</string>
+    <string name="open_map">Open in Maps</string>
+
+    <!-- Navigation -->
+    <string name="nav_emergency">Emergency</string>
+    <string name="nav_hospitals">Hospitals</string>
+    <string name="nav_about">About</string>
 </resources>

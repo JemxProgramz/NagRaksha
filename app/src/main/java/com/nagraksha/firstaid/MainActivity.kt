@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,7 +33,13 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +53,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.nagraksha.firstaid.content.FirstAidContent
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.model.Symptom
+import com.nagraksha.firstaid.ui.HospitalScreen
 import com.nagraksha.firstaid.ui.theme.NagRakshaTheme
 
 class MainActivity : ComponentActivity() {
@@ -54,16 +69,124 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             NagRakshaTheme {
-                EmergencyScreen()
+                AppNavHost()
             }
         }
     }
 }
 
 @Composable
+fun AppNavHost() {
+    val navController = rememberNavController()
+    val scaffoldState = rememberScaffoldState()
+
+    androidx.compose.material3.Scaffold(
+        scaffoldState = scaffoldState,
+        bottomBar = { BottomNavBar(navController) }
+    ) { innerPadding ->
+        NavHost(navController, startDestination = "emergency", modifier = Modifier.padding(innerPadding)) {
+            composable("emergency") {
+                EmergencyScreen()
+            }
+            composable("hospitals") {
+                HospitalScreen()
+            }
+            composable("about") {
+                AboutScreen()
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomNavBar(navController: androidx.navigation.NavController) {
+    val items = listOf(
+        BottomNavItem("emergency", R.string.nav_emergency, Icons.Filled.Warning),
+        BottomNavItem("hospitals", R.string.nav_hospitals, Icons.Filled.LocalHospital),
+        BottomNavItem("about", R.string.nav_about, Icons.Filled.Info)
+    )
+
+    NavigationBar {
+        items.forEach { item ->
+            val selected = navController.currentBackStackEntryAsState().value?.destination?.route == item.route
+            NavigationBarItem(
+                selected = selected,
+                onClick = {
+                    navController.navigate(item.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                label = { Text(text = stringResource(item.labelRes)) }
+            )
+        }
+    }
+}
+
+data class BottomNavItem(
+    val route: String,
+    val labelRes: Int,
+    val icon: androidx.compose.material.icons.Icons.Filled
+)
+
+@Composable
+fun AboutScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        androidx.compose.material3.TopAppBar(
+            title = { Text(text = stringResource(R.string.about_title)) },
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+            )
+        )
+
+        androidx.compose.material3.Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.about_text),
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 16.dp))
+                Text(
+                    text = stringResource(R.string.safety_warning),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 8.dp))
+                Text(
+                    text = "Version 1.0.0\nData: Indian National Snakebite Protocol\nModel: MobileNetV3-Small (on-device)\nDistrict: Tirunelveli, Tamil Nadu",
+                    fontSize = 14.sp,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun androidx.navigation.NavController.currentBackStackEntryAsState(): androidx.compose.runtime.State<NavBackStackEntry?> {
+    return this.getCurrentBackStackEntryAsState()
+}
+
+@Composable
 fun EmergencyScreen() {
     var handover by remember { mutableStateOf(HandoverData.empty()) }
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val firstAidContent = remember { FirstAidContent.load(context) }
 
     Column(
         modifier = Modifier
@@ -77,8 +200,8 @@ fun EmergencyScreen() {
         // Call 108 button - LARGE, never blocked
         CallEmergencyButton()
 
-        // First aid steps
-        FirstAidSteps()
+        // First aid steps (loaded from content file)
+        FirstAidSteps(firstAidContent)
 
         // Handover card (bite time + symptoms)
         HandoverCard(handover = handover, onUpdate = { handover = it })
@@ -161,7 +284,7 @@ fun CallEmergencyButton() {
 }
 
 @Composable
-fun FirstAidSteps() {
+fun FirstAidSteps(content: FirstAidContent) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,19 +299,15 @@ fun FirstAidSteps() {
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(12.dp))
-            FirstAidStep(1, R.string.first_aid_step_1)
-            FirstAidStep(2, R.string.first_aid_step_2)
-            FirstAidStep(3, R.string.first_aid_step_3)
-            FirstAidStep(4, R.string.first_aid_step_4)
-            FirstAidStep(5, R.string.first_aid_step_5)
-            FirstAidStep(6, R.string.first_aid_step_6)
-            FirstAidStep(7, R.string.first_aid_step_7)
+            content.steps.forEach { step ->
+                FirstAidStep(step.order, step.text)
+            }
         }
     }
 }
 
 @Composable
-fun FirstAidStep(number: Int, stringRes: Int) {
+fun FirstAidStep(number: Int, text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -203,7 +322,7 @@ fun FirstAidStep(number: Int, stringRes: Int) {
             modifier = Modifier.padding(end = 12.dp, top = 2.dp)
         )
         Text(
-            text = stringResource(stringRes),
+            text = text,
             fontSize = 16.sp,
             lineHeight = 24.sp,
             modifier = Modifier.weight(1f)

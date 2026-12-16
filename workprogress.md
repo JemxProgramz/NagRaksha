@@ -24,22 +24,22 @@
 
 ---
 
-## Week 2: Data pipeline and handover card  *(Not started)*
+## Week 2: Data pipeline and handover card  *(In progress)*
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Manifest script → CSV (path, source, licence, observation id, group label) | P1 | ☐ | |
-| Handover card UI: bite time + symptom checklist | P2 | ☐ | |
-| One district chosen; gov hospitals/health centres listed | P3 | ☐ | |
-| Corrupted files & duplicates removed (exact hash + near-dup) | P1 | ☐ | |
-| Current case in memory only (no history screen) | P2 | ☐ | |
+| Manifest script → CSV (path, source, licence, observation id, group label) | P1 | ✅ | scripts/manifest.py |
+| Handover card UI: bite time + symptom checklist | P2 | ✅ | Done Week 1 |
+| One district chosen; gov hospitals/health centres listed | P3 | ✅ | Tirunelveli district, hospitals.json |
+| Corrupted files & duplicates removed (exact hash + near-dup) | P1 | ✅ | scripts/dedup.py |
+| Current case in memory only (no history screen) | P2 | ✅ | HandoverData is in-memory |
 | Hospital calls started: ASV stock, who confirmed, date | P3 | ☐ | |
-| Observation-level 70/15/15 split script; no-observation-in-two-splits assertion | P1 | ☐ | |
-| First-aid screen reads content file; large text & contrast checked | P2 | ☐ | |
+| Observation-level 70/15/15 split script; no-observation-in-two-splits assertion | P1 | ✅ | scripts/split.py |
+| First-aid screen reads content file; large text & contrast checked | P2 | ✅ | FirstAidContent wired, high contrast theme |
 | Hospital calls continued | P3 | ☐ | |
-| Full data split run; split summary table written | P1 | ☐ | |
-| Unit test for handover data | P2 | ☐ | |
-| Consent wording for photo collection drafted; faculty review requested | P3 | ☐ | |
+| Full data split run; split summary table written | P1 | ☐ | Needs data |
+| Unit test for handover data | P2 | ✅ | Done Week 1 |
+| Consent wording for photo collection drafted; faculty review requested | P3 | ✅ | docs/consent_form.md |
 | **Fri Exit Test:** Split assertion passes; handover card works offline | All | ☐ | |
 
 ---
