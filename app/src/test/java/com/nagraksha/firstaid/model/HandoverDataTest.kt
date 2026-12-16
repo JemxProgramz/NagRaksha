@@ -6,10 +6,10 @@ import org.junit.Test
 class HandoverDataTest {
 
     @Test
-    fun `empty handover data has current time`() {
+    fun `new cases have no assumed bite time`() {
         val data = HandoverData.empty()
-        assertNotNull(data.biteTimeMillis)
-        assertTrue(data.biteTimeMillis <= System.currentTimeMillis())
+        assertNull(data.biteTimeMillis)
+        assertEquals("Unknown", data.formattedBiteTime())
     }
 
     @Test
@@ -80,6 +80,6 @@ class HandoverDataTest {
             Symptom.TROUBLE_BREATHING,
             Symptom.SPREADING_SWELLING
         )
-        assertEquals(4, urgentSymptoms.size)
+        assertEquals(urgentSymptoms, Symptom.entries.filter { it.urgent }.toSet())
     }
 }

@@ -3,13 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Allow making phone calls (for Call 108 button) -->
-    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Android handles dialing and map links outside the app. -->
     <!-- Internet for future model updates/hospital data -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Camera for photo capture -->
-    <uses-permission android:name="android.permission.CAMERA" />
     <!-- Foreground service for emergency screen (optional) -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <application
         android:name=".NagRakshaApplication"

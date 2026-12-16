@@ -19,7 +19,8 @@ data class Hospital(
     @SerializedName("asvConfirmedDate") val asvConfirmedDate: String,
     @SerializedName("asvStock") val asvStock: String,
     val hours: String,
-    val notes: String
+    val notes: String,
+    val phoneVerified: Boolean = false
 ) : Serializable {
 
     data class Coordinates(
@@ -46,5 +47,8 @@ data class HospitalList(
     val hospitals: List<Hospital>
 ) {
     /** Returns only hospitals with confirmed ASV stock */
-    fun verifiedHospitals(): List<Hospital> = hospitals.filter { it.hasASV() }
+    fun verifiedHospitals(): List<Hospital> = hospitals.filter {
+        it.phoneVerified && it.hasASV() && !it.asvConfirmedDate.isNullOrBlank() &&
+            !it.asvConfirmedBy.isNullOrBlank() && !it.phone.isNullOrBlank()
+    }
 }

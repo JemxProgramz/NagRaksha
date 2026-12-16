@@ -10,12 +10,10 @@ import com.nagraksha.firstaid.model.HospitalList
  * Only phone-verified entries are included in the app.
  */
 object HospitalContent {
-    private const val RESOURCE_ID = R.raw.hospitals
     private val gson = Gson()
 
-    fun load(context: Context): HospitalList {
-        val inputStream = context.resources.openRawResource(RESOURCE_ID)
-        val json = inputStream.readText()
-        return gson.fromJson(json, HospitalList::class.java)
-    }
+    fun load(context: Context): HospitalList =
+        context.resources.openRawResource(R.raw.hospitals).bufferedReader().use {
+            gson.fromJson(it, HospitalList::class.java)
+        }
 }

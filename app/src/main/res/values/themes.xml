@@ -2,5 +2,7 @@
     <style name="Theme.NagRaksha" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/emergency_red</item>
         <item name="android:windowBackground">@color/white</item>
+        <item name="android:statusBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

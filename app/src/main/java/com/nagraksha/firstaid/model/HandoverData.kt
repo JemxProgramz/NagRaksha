@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
  * No persistence - cleared when user taps "Clear case" or app restarts.
  */
 data class HandoverData(
-    val biteTimeMillis: Long = System.currentTimeMillis(),
+    val biteTimeMillis: Long? = null,
     val symptoms: Set<Symptom> = emptySet(),
     val snakePhotoUri: Uri? = null,
     val modelGuess: String? = null,
@@ -18,8 +18,7 @@ data class HandoverData(
 ) : Serializable {
 
     fun formattedBiteTime(): String {
-        val now = System.currentTimeMillis()
-        val diff = now - biteTimeMillis
+        val diff = System.currentTimeMillis() - (biteTimeMillis ?: return "Unknown")
         val minutes = TimeUnit.MILLISECONDS.toMinutes(diff)
         val hours = TimeUnit.MILLISECONDS.toHours(diff)
         return if (hours > 0) "${hours}h ${minutes % 60}m ago"
@@ -28,10 +27,7 @@ data class HandoverData(
     }
 
     fun hasUrgentSymptoms(): Boolean {
-        return symptoms.contains(Symptom.DROOPING_EYELIDS) ||
-               symptoms.contains(Symptom.BLEEDING) ||
-               symptoms.contains(Symptom.TROUBLE_BREATHING) ||
-               symptoms.contains(Symptom.SPREADING_SWELLING)
+        return symptoms.any { it.urgent }
     }
 
     companion object {
@@ -40,12 +36,13 @@ data class HandoverData(
 }
 
 enum class Symptom(
-    @Suppress("UNUSED_PARAMETER") val labelRes: Int
+    val labelRes: Int,
+    val urgent: Boolean = false
 ) {
-    DROOPING_EYELIDS(R.string.symptom_drooping_eyelids),
-    BLEEDING(R.string.symptom_bleeding),
-    TROUBLE_BREATHING(R.string.symptom_trouble_breathing),
-    SPREADING_SWELLING(R.string.symptom_spreading_swelling),
+    DROOPING_EYELIDS(R.string.symptom_drooping_eyelids, urgent = true),
+    BLEEDING(R.string.symptom_bleeding, urgent = true),
+    TROUBLE_BREATHING(R.string.symptom_trouble_breathing, urgent = true),
+    SPREADING_SWELLING(R.string.symptom_spreading_swelling, urgent = true),
     NAUSEA(R.string.symptom_nausea),
     BLURRED_VISION(R.string.symptom_blurred_vision)
 }

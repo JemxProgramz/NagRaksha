@@ -11,8 +11,8 @@ android {
         applicationId = "com.nagraksha.firstaid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.0-preview.2"
+        versionCode = 3
+        versionName = "1.0.0-preview.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -34,6 +34,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.10"

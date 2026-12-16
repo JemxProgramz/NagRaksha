@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Emergency high-contrast colors -->
-    <color name="emergency_red">#B71C1C</color>
-    <color name="emergency_red_container">#FFEBEE</color>
-    <color name="emergency_orange">#E65100</color>
-    <color name="emergency_orange_container">#FFF3E0</color>
+    <color name="emergency_red">#C52E39</color>
 
     <color name="white">#FFFFFFFF</color>
-    <color name="black">#FF000000</color>
 
     <!-- Text colors for high contrast -->
-    <color name="text_primary">#FF000000</color>
-    <color name="text_on_red">#FFFFFFFF</color>
-    <color name="text_on_orange">#FF000000</color>
+    <color name="text_primary">#132E2B</color>
 
     <!-- Divider -->
-    <color name="divider">#FFBDBDBD</color>
+    <color name="divider">#DDE7E3</color>
 </resources>

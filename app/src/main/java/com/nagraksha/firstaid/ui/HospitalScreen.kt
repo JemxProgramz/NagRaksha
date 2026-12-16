@@ -1,242 +1,110 @@
 package com.nagraksha.firstaid.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nagraksha.firstaid.R
 import com.nagraksha.firstaid.content.HospitalContent
 import com.nagraksha.firstaid.model.Hospital
 
 @Composable
 fun HospitalScreen() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val hospitalList = HospitalContent.load(context)
-
-    Column(modifier = Modifier.fillMaxSize()) {
+    val context = LocalContext.current
+    val directory = remember(context) { HospitalContent.load(context) }
+    val verified = remember(directory) { directory.verifiedHospitals() }
+    Page {
         // Header
-        androidx.compose.material3.TopAppBar(
-            title = { Text(text = stringResource(R.string.hospital_title)) },
-            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                titleContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
-            )
-        )
-
+        Banner(stringResource(R.string.hospital_title), "${directory.district}, ${directory.state}", R.drawable.hospital)
         // Hospital list
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(hospitalList.verifiedHospitals()) { hospital ->
-                HospitalCard(hospital = hospital)
+        if (verified.isEmpty()) {
+            Panel {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ic_time), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.directory_pending), fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.directory_explanation), textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        }
-
-        // Disclaimer
-        androidx.compose.material3.Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
-            )
-        ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.hospital_disclaimer),
-                    fontSize = 12.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+        } else {
+            // Disclaimer
+            Text(stringResource(R.string.hospital_disclaimer))
+            verified.forEach { HospitalCard(it) }
         }
     }
 }
 
 @Composable
-fun HospitalCard(hospital: Hospital) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (hospital.hasASV()) androidx.compose.material3.MaterialTheme.colorScheme.surface
-            else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+private fun HospitalCard(hospital: Hospital) {
+    val context = LocalContext.current
+    Panel {
+        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Name + ASV badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = hospital.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                if (hospital.hasASV()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 4.dp))
-                        Text(
-                            text = "ASV Available",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                        )
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 4.dp))
-                        Text(
-                            text = "No ASV - Refer",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 8.dp))
-
+            SectionTitle(hospital.name)
             // Type + Address
-            Text(
-                text = "${hospital.hospitalType} • ${hospital.address}",
-                fontSize = 14.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
+            Text(hospital.hospitalType, style = MaterialTheme.typography.labelLarge)
+            Text(hospital.address)
             // ASV details
-            if (hospital.hasASV()) {
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 4.dp))
-                Text(
-                    text = "Stock: ${hospital.asvStock} | Confirmed: ${hospital.asvConfirmedBy} (${hospital.asvConfirmedDate})",
-                    fontSize = 12.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                )
-            }
-
-            androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 12.dp))
-
+            Text(stringResource(R.string.stock_record, hospital.asvConfirmedDate), color = MaterialTheme.colorScheme.primary)
             // Action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Button(
-                    onClick = { callHospital(context, hospital) },
-                    modifier = Modifier.weight(1f, fill = true),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Call,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 8.dp))
-                        Text(text = stringResource(R.string.call_hospital), fontSize = 14.sp)
-                    }
-                }
-
-                Button(
-                    onClick = { openMaps(context, hospital) },
-                    modifier = Modifier.weight(1f, fill = true),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondary
-                    )
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.LocationOn,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 8.dp))
-                        Text(text = stringResource(R.string.open_map), fontSize = 14.sp)
-                    }
-                }
+            Button(onClick = { dial(context, hospital.phone) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Call, null)
+                Spacer(Modifier.width(8.dp))
+                Text(hospital.phone)
+            }
+            OutlinedButton(onClick = { openMaps(context, hospital) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.LocationOn, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.open_map))
             }
         }
     }
 }
 
-private fun callHospital(context: android.content.Context, hospital: Hospital) {
-    val intent = Intent(Intent.ACTION_DIAL).apply {
-        data = Uri.parse(hospital.phoneUri())
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-    }
-    context.startActivity(intent)
+private fun Context.open(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
 }
 
-private fun openMaps(context: android.content.Context, hospital: Hospital) {
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        data = Uri.parse(hospital.mapsUri())
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+internal fun dial(context: Context, number: String) {
+    // Fallback to dialer (no permission needed)
+    if (!context.open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))) {
+        Toast.makeText(context, context.getString(R.string.dial_error, number), Toast.LENGTH_LONG).show()
     }
+}
+
+private fun openMaps(context: Context, hospital: Hospital) {
     // Check if maps app exists
-    if (intent.resolveActivity(context.packageManager) != null) {
-        context.startActivity(intent)
-    } else {
-        // Fallback: open in browser
-        val browserIntent = Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("https://www.google.com/maps/search/?api=1&query=${hospital.coordinates.lat},${hospital.coordinates.lng}")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(browserIntent)
+    if (context.open(Intent(Intent.ACTION_VIEW, Uri.parse(hospital.mapsUri())))) return
+    // Fallback: open in browser
+    val location = hospital.coordinates
+    val uri = Uri.parse("https://www.google.com/maps/search/?api=1&query=${location.lat},${location.lng}")
+    if (!context.open(Intent(Intent.ACTION_VIEW, uri))) {
+        Toast.makeText(context, hospital.address, Toast.LENGTH_LONG).show()
     }
 }
