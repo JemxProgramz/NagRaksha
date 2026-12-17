@@ -4,12 +4,11 @@ Split script: observation-level 70/15/15 split with assertion that no observatio
 """
 import argparse
 import csv
-import hashlib
 import json
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Tuple
 
 
 def load_manifest(manifest_path: Path) -> List[Dict]:
@@ -22,13 +21,15 @@ def load_manifest(manifest_path: Path) -> List[Dict]:
     return rows
 
 
-def save_manifest(rows: List[Dict], output_path: Path):
+def save_manifest(rows: List[Dict], output_path: Path, fields: list[str]):
     """Save manifest CSV."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+    temp_path = output_path.with_suffix(".tmp")
+    with open(temp_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+    temp_path.replace(output_path)
 
 
 def split_by_observation(
@@ -41,29 +42,37 @@ def split_by_observation(
     """
     Split data by observation_id to ensure no observation appears in multiple splits.
     """
-    assert abs(train_ratio + val_ratio + test_ratio - 1.0) < 1e-6, "Ratios must sum to 1.0"
+    ratios = train_ratio, val_ratio, test_ratio
+    if not all(0 < ratio < 1 for ratio in ratios) or abs(sum(ratios) - 1.0) >= 1e-6:
+        raise ValueError("All three ratios must be positive and sum to 1.0.")
+    if not rows:
+        raise ValueError("Manifest contains no image rows.")
     
     # Group by observation_id
     obs_to_rows: Dict[str, List[Dict]] = defaultdict(list)
     for row in rows:
-        obs_id = row["observation_id"]
+        obs_id = (row.get("observation_id") or "").strip()
+        if not obs_id or obs_id.lower() in {"none", "null", "nan"}:
+            raise ValueError(f"Missing observation ID for {row.get('path', '<unknown path>')}.")
+        row["observation_id"] = obs_id
         obs_to_rows[obs_id].append(row)
     
     print(f"Total observations: {len(obs_to_rows)}")
     print(f"Total images: {len(rows)}")
     
     # Get unique observation IDs
-    obs_ids = list(obs_to_rows.keys())
+    obs_ids = sorted(obs_to_rows)
     
     # Shuffle with fixed seed
-    random.seed(seed)
-    random.shuffle(obs_ids)
+    random.Random(seed).shuffle(obs_ids)
     
     # Calculate split sizes
     n_total = len(obs_ids)
     n_train = int(n_total * train_ratio)
     n_val = int(n_total * val_ratio)
     # Test gets the remainder
+    if min(n_train, n_val, n_total - n_train - n_val) == 0:
+        raise ValueError("Too few observations for three nonempty splits at these ratios.")
     
     train_obs = set(obs_ids[:n_train])
     val_obs = set(obs_ids[n_train:n_train + n_val])
@@ -128,7 +137,6 @@ def verify_splits(
 
 def print_group_distribution(rows: List[Dict], split_name: str):
     """Print group label distribution for a split."""
-    from collections import Counter
     groups = Counter(r["group_label"] for r in rows)
     print(f"\n{split_name} group distribution:")
     for group, count in sorted(groups.items()):
@@ -147,7 +155,6 @@ def main():
     
     manifest_path = Path(args.manifest)
     output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     
     # Load manifest
     print(f"Loading manifest from {manifest_path}...")
@@ -155,13 +162,13 @@ def main():
     print(f"Loaded {len(rows)} rows")
     
     # Split
-    train_rows, val_rows, test_rows = split_by_observation(
-        rows,
-        train_ratio=args.train_ratio,
-        val_ratio=args.val_ratio,
-        test_ratio=args.test_ratio,
-        seed=args.seed
-    )
+    try:
+        train_rows, val_rows, test_rows = split_by_observation(
+            rows, train_ratio=args.train_ratio, val_ratio=args.val_ratio,
+            test_ratio=args.test_ratio, seed=args.seed
+        )
+    except ValueError as error:
+        parser.error(str(error))
     
     # Verify
     if not verify_splits(train_rows, val_rows, test_rows):
@@ -174,9 +181,10 @@ def main():
     print_group_distribution(test_rows, "Test")
     
     # Save splits
-    save_manifest(train_rows, output_dir / "train.csv")
-    save_manifest(val_rows, output_dir / "val.csv")
-    save_manifest(test_rows, output_dir / "test.csv")
+    fields = list(rows[0])
+    save_manifest(train_rows, output_dir / "train.csv", fields)
+    save_manifest(val_rows, output_dir / "val.csv", fields)
+    save_manifest(test_rows, output_dir / "test.csv", fields)
     
     # Save summary
     summary = {
@@ -209,5 +217,4 @@ def main():
 
 
 if __name__ == "__main__":
-    from collections import Counter
     exit(main())

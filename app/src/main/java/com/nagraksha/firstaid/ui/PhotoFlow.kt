@@ -1,8 +1,11 @@
 package com.nagraksha.firstaid.ui
 
-import android.content.ContentResolver
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.MediaStore
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -15,30 +18,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Dialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nagraksha.firstaid.R
-import com.nagraksha.firstaid.model.ClassifierResult
 import com.nagraksha.firstaid.model.DummyClassifier
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.util.BlurDetector
@@ -50,88 +62,98 @@ fun PhotoFlow(
     onPhotoSelected: (Uri) -> Unit
 ) {
     val context = LocalContext.current
-    var showPhotoSourceDialog by remember { mutableStateOf(false) }
     var showRetakeDialog by remember { mutableStateOf(false) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var blurAnalysis by remember { mutableStateOf<BlurDetector.BlurAnalysis?>(null) }
-    var classifierResult by remember { mutableStateOf<ClassifierResult?>(null) }
-    
+
+    val scope = rememberCoroutineScope()
+    val currentCase by rememberUpdatedState(handover)
+    val updateCase by rememberUpdatedState(onUpdate)
+
+    fun acceptPhoto(uri: Uri) {
+        // Run dummy classifier
+        val result = DummyClassifier.classify()
+        // Update handover with photo and model guess
+        val previous = currentCase.snakePhotoUri
+        updateCase(currentCase.copy(
+            snakePhotoUri = uri,
+            modelGuess = result.label,
+            modelConfidence = result.confidence
+        ))
+        if (previous != uri) discardCapture(context, previous)
+        onPhotoSelected(uri)
+        pendingUri = null
+        showRetakeDialog = false
+    }
+
+    fun cancelPending() {
+        discardCapture(context, pendingUri)
+        pendingUri = null
+        showRetakeDialog = false
+    }
+
+    fun analyzePhoto(uri: Uri) {
+        pendingUri = uri
+        scope.launch {
+            val analysis = withContext(Dispatchers.IO) { BlurDetector.analyze(context.contentResolver, uri) }
+            if (pendingUri != uri) return@launch
+            blurAnalysis = analysis
+            // If blurry, show retake dialog (but NEVER block first aid access)
+            when (analysis.result) {
+                BlurDetector.BlurResult.BLURRY -> showRetakeDialog = true
+                BlurDetector.BlurResult.ERROR -> {
+                    cancelPending()
+                    Toast.makeText(context, R.string.photo_unavailable, Toast.LENGTH_SHORT).show()
+                }
+                // Acceptable or good - proceed to classifier
+                else -> acceptPhoto(uri)
+            }
+        }
+    }
+
     // Camera launcher
     val takePictureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success) {
-            pendingUri?.let { uri ->
-                analyzePhoto(uri)
-            }
-        }
+        if (success) pendingUri?.let(::analyzePhoto) else cancelPending()
     }
-    
+
     // Gallery launcher
     val pickImageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.let { analyzePhoto(it) }
+        cancelPending()
+        uri?.let(::analyzePhoto)
     }
-    
-    fun analyzePhoto(uri: Uri) {
-        val analysis = BlurDetector.analyze(context.contentResolver, uri)
-        blurAnalysis = analysis
-        
-        // If blurry, show retake dialog (but NEVER block first aid access)
-        if (analysis.result == BlurDetector.BlurResult.BLURRY) {
-            showRetakeDialog = true
-        } else {
-            // Acceptable or good - proceed to classifier
-            acceptPhoto(uri, analysis)
-        }
-    }
-    
-    fun acceptPhoto(uri: Uri, analysis: BlurDetector.BlurAnalysis) {
-        // Run dummy classifier
-        val result = DummyClassifier.classify()
-        classifierResult = result
-        
-        // Update handover with photo and model guess
-        val newHandover = handover.copy(
-            snakePhotoUri = uri,
-            modelGuess = result.label,
-            modelConfidence = result.confidence
-        )
-        onUpdate(newHandover)
-        onPhotoSelected(uri)
-        
-        pendingUri = null
-        showRetakeDialog = false
-    }
-    
+
     fun retakePhoto() {
-        showRetakeDialog = false
-        pendingUri = null
+        cancelPending()
         blurAnalysis = null
         // Re-open camera
-        takePictureLauncher.launch(createImageUri())
-    }
-    
-    fun useAnyway() {
-        // User chose to use blurry photo anyway
-        blurAnalysis?.let { analysis ->
-            acceptPhoto(pendingUri!!, analysis)
+        try {
+            val uri = createImageUri(context)
+            pendingUri = uri
+            takePictureLauncher.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            cancelPending()
+            Toast.makeText(context, R.string.photo_unavailable, Toast.LENGTH_SHORT).show()
+        } catch (_: IOException) {
+            Toast.makeText(context, R.string.photo_unavailable, Toast.LENGTH_SHORT).show()
         }
     }
-    
-    fun clearPhoto() {
-        val newHandover = handover.copy(
-            snakePhotoUri = null,
-            modelGuess = null,
-            modelConfidence = 0f
-        )
-        onUpdate(newHandover)
-        classifierResult = null
-        blurAnalysis = null
-        pendingUri = null
+
+    fun useAnyway() {
+        // User chose to use blurry photo anyway
+        pendingUri?.let(::acceptPhoto)
     }
-    
+
+    fun clearPhoto() {
+        discardCapture(context, currentCase.snakePhotoUri)
+        updateCase(currentCase.copy(snakePhotoUri = null, modelGuess = null, modelConfidence = 0f))
+        blurAnalysis = null
+        cancelPending()
+    }
+
     // Photo button row
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -139,11 +161,7 @@ fun PhotoFlow(
     ) {
         // Camera button
         Button(
-            onClick = {
-                val uri = createImageUri()
-                pendingUri = uri
-                takePictureLauncher.launch(uri)
-            },
+            onClick = ::retakePhoto,
             modifier = Modifier
                 .weight(1f, fill = true)
                 .height(56.dp),
@@ -155,12 +173,10 @@ fun PhotoFlow(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(24.dp))
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 8.dp))
                 Text(text = stringResource(R.string.take_photo), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
-        
+
         // Gallery button
         Button(
             onClick = { pickImageLauncher.launch("image/*") },
@@ -175,13 +191,11 @@ fun PhotoFlow(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(24.dp))
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(horizontal = 8.dp))
                 Text(text = stringResource(R.string.choose_gallery), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
-    
+
     // Photo preview + model guess
     handover.snakePhotoUri?.let { uri ->
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
@@ -192,19 +206,17 @@ fun PhotoFlow(
                     .height(200.dp)
                     .padding(horizontal = 4.dp)
             ) {
-                androidx.compose.ui.layout.Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = androidx.compose.ui.Alignment.Center
-                ) {
-                    // Load and display image
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.foundation.rememberImagePainter(uri),
-                        contentDescription = "Snake photo",
-                        contentScale = androidx.compose.ui.layout.ContentScale.FitCenter,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                // Load and display image
+                val preview by produceState<Bitmap?>(null, uri) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching { BlurDetector.decodePhoto(context.contentResolver, uri) }.getOrNull()
+                    }
                 }
-                
+                preview?.let { bitmap ->
+                    Image(bitmap.asImageBitmap(), stringResource(R.string.snake_photo),
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
+
                 // Blur indicator overlay
                 blurAnalysis?.let { analysis ->
                     if (analysis.result != BlurDetector.BlurResult.GOOD) {
@@ -218,7 +230,7 @@ fun PhotoFlow(
                                 colors = CardDefaults.cardColors(
                                     containerColor = when (analysis.result) {
                                         BlurDetector.BlurResult.BLURRY -> Color.Red.copy(alpha = 0.9f)
-                                        BlurDetector.BlurResult.ACCEPTABLE -> Color.Orange.copy(alpha = 0.9f)
+                                        BlurDetector.BlurResult.ACCEPTABLE -> MaterialTheme.colorScheme.primary
                                         else -> Color.Green.copy(alpha = 0.9f)
                                     }
                                 )
@@ -233,82 +245,29 @@ fun PhotoFlow(
                         }
                     }
                 }
-                
+
                 // Clear button
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = androidx.compose.ui.Alignment.TopStart
                 ) {
-                    androidx.compose.material3.IconButton(onClick = clearPhoto) {
-                        Icon(Icons.Filled.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.padding(8.dp))
+                    androidx.compose.material3.IconButton(onClick = ::clearPhoto) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_photo), tint = Color.White, modifier = Modifier.padding(8.dp))
                     }
                 }
             }
-            
+
             // Model guess card
-            classifierResult?.let { result ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (result.isVenomous) 
-                            androidx.compose.material3.MaterialTheme.colorScheme.errorContainer
-                        else 
-                            androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.model_guess_label),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = result.safetyBadge,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (result.isVenomous) Color.Red else Color.Green
-                            )
-                        }
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = result.displayName,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${(result.confidence * 100).toInt()}%",
-                                fontSize = 16.sp,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 4.dp))
-                        Text(
-                            text = if (result.isVenomous) 
-                                "⚠ This is a venomous snake group. Seek medical help immediately."
-                            else
-                                "This appears to be a non-snake. Still seek medical evaluation for any bite.",
-                            fontSize = 13.sp,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            if (handover.modelGuess != null) {
+                Text(stringResource(R.string.demo_photo_result), modifier = Modifier.padding(top = 12.dp))
             }
         }
     }
-    
+
     // Retake dialog (never blocks first aid access)
     if (showRetakeDialog) {
         Dialog(
-            onDismissRequest = { showRetakeDialog = false },
+            onDismissRequest = ::cancelPending,
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Card(
@@ -323,7 +282,7 @@ fun PhotoFlow(
                     )
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 16.dp))
                     Text(
-                        text = "The photo is blurry (variance: ${blurAnalysis?.variance?.div(1000)}). This may affect identification accuracy.\n\nYou can still use this photo, but a clearer photo is recommended.",
+                        text = stringResource(R.string.photo_blurry),
                         fontSize = 16.sp
                     )
                     androidx.compose.foundation.layout.Spacer(Modifier.padding(vertical = 24.dp))
@@ -332,7 +291,7 @@ fun PhotoFlow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Button(
-                            onClick = retakePhoto,
+                            onClick = ::retakePhoto,
                             modifier = Modifier.weight(1f, fill = true),
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
@@ -341,13 +300,13 @@ fun PhotoFlow(
                             Text(text = "Retake Photo", fontWeight = FontWeight.Medium)
                         }
                         Button(
-                            onClick = useAnyway,
+                            onClick = ::useAnyway,
                             modifier = Modifier.weight(1f, fill = true),
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondary
                             )
                         ) {
-                            Text(text = "Use Anyway", fontWeight = FontWeight.Medium)
+                            Text(text = stringResource(R.string.photo_use_anyway), fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -356,18 +315,16 @@ fun PhotoFlow(
     }
 }
 
-/**
- * Create a URI for camera capture using MediaStore.
- * Uses MediaStore to insert a placeholder entry, then returns the URI for camera to write to.
- */
-private fun createImageUri(): Uri {
-    val context = LocalContext.current
-    val contentValues = android.content.ContentValues().apply {
-        put(MediaStore.Images.Media.TITLE, "nagraksha_${System.currentTimeMillis()}")
-        put(MediaStore.Images.Media.DISPLAY_NAME, "nagraksha_${System.currentTimeMillis()}.jpg")
-        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NagRaksha")
+/** Create a temporary, private URI that the camera app can write to. */
+private fun createImageUri(context: Context): Uri {
+    val directory = File(context.cacheDir, "case-photos")
+    directory.mkdirs()
+    val photo = File.createTempFile("case-", ".jpg", directory)
+    return FileProvider.getUriForFile(context, "${context.packageName}.casephotos", photo)
+}
+
+internal fun discardCapture(context: Context, uri: Uri?) {
+    if (uri?.authority == "${context.packageName}.casephotos") {
+        context.contentResolver.delete(uri, null, null)
     }
-    return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-        ?: MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 }

@@ -8,19 +8,19 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| GPU training works (Colab/WSL2); toy model trained | P1 | ☐ | |
+| GPU training works (Colab/WSL2); toy model trained | P1 | 🔄 | RTX 5070 visible in WSL. GPU runtime downloads failed DNS retries. [Toy training script](scripts/toy_gpu.py) ready. |
 | Git repo + Android Studio Compose project (min SDK 26) | P2 | ✅ | Commit 1b7d4ad |
-| Clinical reviewer + herpetology contact booked | P3 | ☐ | |
-| SnakeCLEF metadata downloaded; India filter checked | P1 | ☐ | |
+| Clinical reviewer + herpetology contact booked | P3 | 🔄 | Candidates and outreach draft in [field verification](docs/field-verification.md). Booking pending. |
+| SnakeCLEF metadata downloaded; India filter checked | P1 | ✅ | 6,579 India rows across the two training files and validation. [Data readiness](docs/data-readiness.md) |
 | Emergency screen UI: Call 108 button (dial intent) | P2 | ✅ | Commit 1b7d4ad |
-| Indian national snakebite protocol read; first-aid steps listed with page refs | P3 | ☐ | |
-| Usable Indian images per class group counted; licences recorded | P1 | ☐ | |
+| Indian national snakebite protocol read; first-aid steps listed with page refs | P3 | ✅ | [Source review](docs/first-aid-protocol.md). Clinical sign-off pending. |
+| Usable Indian images per class group counted; licences recorded | P1 | ✅ | Counted both available licensed sets. [Per-group counts](docs/data-readiness.md#results) |
 | First-aid text in one content file (draft) | P2 | ✅ | res/raw/first_aid_content.json |
-| Class groups agreed with faculty | P3 | ☐ | |
-| Go/no-go note on image counts per group | P1 | ☐ | |
-| App runs on real phone in airplane mode | P2 | 🔄 | Build & install needed |
-| One-page project scope drafted | P3 | ☐ | |
-| **Fri Exit Test:** Emergency screen offline on phone; toy model trained; scope agreed | All | ☐ | |
+| Class groups agreed with faculty | P3 | 🔄 | Proposed groups in [project scope](docs/scope.md). Faculty decision pending. |
+| Go/no-go note on image counts per group | P1 | ✅ | [Development only. All-class evaluation remains a no-go.](docs/data-readiness.md#go-or-no-go) |
+| App runs on real phone in airplane mode | P2 | 🔄 | Debug APK ready. No phone available for the [acceptance run](docs/field-verification.md#real-phone-acceptance). |
+| One-page project scope drafted | P3 | ✅ | [Project scope](docs/scope.md) ready for team review. |
+| **Fri Exit Test:** Emergency screen offline on phone; toy model trained; scope agreed | All | 🔄 | Real-phone check, GPU training and team agreement pending. |
 
 ---
 
@@ -33,14 +33,14 @@
 | One district chosen; gov hospitals/health centres listed | P3 | ✅ | Tirunelveli district, hospitals.json |
 | Corrupted files & duplicates removed (exact hash + near-dup) | P1 | ✅ | scripts/dedup.py |
 | Current case in memory only (no history screen) | P2 | ✅ | HandoverData is in-memory |
-| Hospital calls started: ASV stock, who confirmed, date | P3 | ☐ | |
+| Hospital calls started: ASV stock, who confirmed, date | P3 | ☐ | [Call queue](docs/field-verification.md#hospital-verification) ready. Calls pending. |
 | Observation-level 70/15/15 split script; no-observation-in-two-splits assertion | P1 | ✅ | scripts/split.py |
 | First-aid screen reads content file; large text & contrast checked | P2 | ✅ | FirstAidContent wired, high contrast theme |
-| Hospital calls continued | P3 | ☐ | |
-| Full data split run; split summary table written | P1 | ☐ | Needs data |
+| Hospital calls continued | P3 | ☐ | Follow-ups pending first calls. |
+| Full data split run; split summary table written | P1 | ✅ | Split both collected licensed sets by observation. [Split results](docs/data-readiness.md#results) |
 | Unit test for handover data | P2 | ✅ | Done Week 1 |
 | Consent wording for photo collection drafted; faculty review requested | P3 | ✅ | docs/consent_form.md |
-| **Fri Exit Test:** Split assertion passes; handover card works offline | All | ☐ | |
+| **Fri Exit Test:** Split assertion passes; handover card works offline | All | 🔄 | Split and offline host rendering passed. Real-device interaction pending. |
 
 ---
 

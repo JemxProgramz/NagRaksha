@@ -1,50 +1,44 @@
 {
-  "version": "1.0",
-  "lastReviewed": "2026-12-15",
+  "version": "1.1",
+  "lastReviewed": "",
   "reviewedBy": "Pending clinical sign-off",
-  "protocolSource": "Indian National Snakebite Management Protocol (WHO SEARO / NVBDCP)",
+  "protocolSource": "MoHFW Standard Treatment Guidelines for Management of Snake Bite, August 2017 (NCDC)",
   "steps": [
     {
       "id": 1,
       "order": 1,
-      "text": "Stay calm. Move away from the snake. Do NOT try to catch or kill it.",
-      "protocolRef": "Section 2.1"
+      "text": "Arrange urgent transport to a health facility. Use Call 108 for an ambulance in Tirunelveli.",
+      "protocolRef": "Printed pages 7–8"
     },
     {
       "id": 2,
       "order": 2,
-      "text": "Call 108 (ambulance) or go to the nearest hospital IMMEDIATELY.",
-      "protocolRef": "Section 2.2"
+      "text": "Reassure the person. Move away from the snake if needed for safety. Leave the snake alone.",
+      "protocolRef": "Printed pages 7–8"
     },
     {
       "id": 3,
       "order": 3,
-      "text": "Keep the bitten limb still and at or below heart level. Remove tight jewellery/clothing near the bite.",
-      "protocolRef": "Section 2.3"
+      "text": "Keep the bitten limb still. Remove rings, watches, shoes and tight clothing near the bite.",
+      "protocolRef": "Printed page 8"
     },
     {
       "id": 4,
       "order": 4,
-      "text": "Do NOT apply tourniquet, cut the wound, suck venom, apply ice, or use electric shock.",
-      "protocolRef": "Section 2.4 (Contraindications)"
+      "text": "Avoid tourniquets, ice, cutting or sucking the wound, and traditional remedies.",
+      "protocolRef": "Printed pages 8–9"
     },
     {
       "id": 5,
       "order": 5,
-      "text": "Do NOT give food, water, alcohol, or traditional remedies.",
-      "protocolRef": "Section 2.5 (Contraindications)"
+      "text": "Give nothing by mouth before reaching medical care.",
+      "protocolRef": "Printed page 8"
     },
     {
       "id": 6,
       "order": 6,
-      "text": "Note the time of bite. Watch for: drooping eyelids, bleeding, trouble breathing, spreading swelling.",
-      "protocolRef": "Section 3.1 (Monitoring)"
-    },
-    {
-      "id": 7,
-      "order": 7,
-      "text": "Tell the doctor: time of bite, snake description (if seen), symptoms so far.",
-      "protocolRef": "Section 4.1 (Handover)"
+      "text": "Tell the care team the time of the bite if known and any changes, such as spreading swelling, drooping eyelids, bleeding or trouble breathing.",
+      "protocolRef": "Printed pages 8, 63–64"
     }
   ],
   "urgentSymptoms": [
@@ -58,10 +52,8 @@
     "Do not cut or incise the bite wound",
     "Do not attempt to suck out venom",
     "Do not apply ice or cold packs",
-    "Do not use electric shock",
     "Do not give anything by mouth (food, water, alcohol, herbs)",
     "Do not apply traditional remedies or pastes",
-    "Do not elevate the limb above heart level",
     "Do not chase or try to catch the snake"
   ]
 }

@@ -19,11 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nagraksha.firstaid.R
-import com.nagraksha.firstaid.model.ClassifierResult
-import com.nagraksha.firstaid.model.DummyClassifier
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.model.Symptom
-import com.nagraksha.firstaid.util.BlurDetector
 import java.util.Calendar
 
 @Composable
@@ -98,6 +95,7 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
             text = { Text(stringResource(R.string.confirm_clear)) },
             confirmButton = {
                 TextButton(onClick = {
+                    discardCapture(context, data.snakePhotoUri)
                     onUpdate(HandoverData.empty())
                     confirmClear = false
                 }) { Text(stringResource(R.string.yes_clear), color = MaterialTheme.colorScheme.error) }

@@ -49,3 +49,8 @@ captures/
 # Test reports
 test-results/
 reports/
+
+# Local datasets and model outputs
+/data/
+/models/
+__pycache__/

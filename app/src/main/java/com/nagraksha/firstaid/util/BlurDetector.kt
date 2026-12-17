@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.content.ContentResolver
 import android.util.Log
-import java.io.InputStream
+import kotlin.math.max
 
 /**
  * Blur detection using Laplacian variance.
@@ -44,11 +44,11 @@ object BlurDetector {
         }
         
         // Downsample for faster processing (max 512px)
-        val scale = min(1.0, 512.0f / max(bitmap.width, bitmap.height))
+        val scale = minOf(1f, 512f / max(bitmap.width, bitmap.height))
         val scaledBitmap = if (scale < 1.0f) {
             Bitmap.createScaledBitmap(bitmap, 
-                (bitmap.width * scale).toInt(), 
-                (bitmap.height * scale).toInt(), 
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
                 true)
         } else {
             bitmap
@@ -89,23 +89,26 @@ object BlurDetector {
      * Analyze blur from a Uri (loads bitmap internally).
      */
     fun analyze(contentResolver: ContentResolver, uri: Uri): BlurAnalysis {
-        var inputStream: InputStream? = null
-        try {
-            inputStream = contentResolver.openInputStream(uri)
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            return if (bitmap != null) {
-                val analysis = analyze(bitmap)
-                bitmap.recycle()
-                analysis
-            } else {
-                BlurAnalysis(BlurResult.ERROR, 0, "Could not decode image")
-            }
+        return try {
+            val bitmap = decodePhoto(contentResolver, uri)
+                ?: return BlurAnalysis(BlurResult.ERROR, 0, "Could not decode image")
+            try { analyze(bitmap) } finally { bitmap.recycle() }
         } catch (e: Exception) {
             Log.e(TAG, "Error analyzing blur", e)
             BlurAnalysis(BlurResult.ERROR, 0, "Error: ${e.message}")
-        } finally {
-            inputStream?.close()
         }
+    }
+
+    internal fun decodePhoto(contentResolver: ContentResolver, uri: Uri): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        options.inSampleSize = 1
+        while (max(options.outWidth, options.outHeight) / options.inSampleSize > 1024) {
+            options.inSampleSize *= 2
+        }
+        options.inJustDecodeBounds = false
+        return contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     }
     
     /**

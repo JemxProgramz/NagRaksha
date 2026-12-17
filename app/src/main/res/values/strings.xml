@@ -20,8 +20,16 @@
     <string name="symptom_nausea">Nausea / vomiting</string>
     <string name="symptom_blurred_vision">Blurred vision</string>
     <string name="model_guess_label">Model guess:</string>
+    <string name="take_photo">Take photo</string>
+    <string name="choose_gallery">Choose from gallery</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="snake_photo">Case photo</string>
+    <string name="photo_unavailable">Could not open the photo.</string>
+    <string name="photo_blurry">This photo looks blurry. Use it for the handover or choose a clearer one.</string>
+    <string name="photo_use_anyway">Use photo</string>
+    <string name="demo_photo_result">Demo output only. This preview cannot identify snakes.</string>
     <string name="clear_case">Clear case</string>
-    <string name="confirm_clear">Clear the bite time and all selected symptoms?</string>
+    <string name="confirm_clear">Clear the bite time, selected symptoms and any case photo?</string>
     <string name="yes_clear">Yes, clear</string>
     <string name="cancel">Cancel</string>
     <string name="about_title">About NagRaksha</string>

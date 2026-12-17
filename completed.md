@@ -9,6 +9,11 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
+| SnakeCLEF metadata downloaded and India filter checked | P1 | 2026-12-16 | [Data readiness](docs/data-readiness.md) |
+| National first-aid protocol reviewed with page references | P3 | 2026-12-16 | [Source review](docs/first-aid-protocol.md). Clinical sign-off pending. |
+| One-page project scope drafted | P3 | 2026-12-16 | [Project scope](docs/scope.md). Faculty and team approval pending. |
+| Usable Indian images counted and licences recorded | P1 | 2026-12-16 | [Per-group counts](docs/data-readiness.md#results) for the available licensed sets. |
+| Go/no-go decision recorded | P1 | 2026-12-16 | [Development only](docs/data-readiness.md#go-or-no-go). |
 | Git repo + Android Studio Compose project (min SDK 26) | P2 | 2026-12-15 | Commit 1b7d4ad |
 | Emergency screen UI: Call 108 button (dial intent) | P2 | 2026-12-15 | Commit 1b7d4ad |
 | First-aid text in one content file (draft) | P2 | 2026-12-15 | res/raw/first_aid_content.json |
@@ -21,6 +26,7 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
+| Full available licensed sets split and summarised | P1 | 2026-12-16 | [Split results](docs/data-readiness.md#results). Observation and checksum overlap checks passed. |
 | Manifest script → CSV (path, source, licence, observation id, group label) | P1 | 2026-12-16 | scripts/manifest.py |
 | One district chosen; gov hospitals/health centres listed | P3 | 2026-12-16 | Tirunelveli, hospitals.json (9 hospitals) |
 | Corrupted files & duplicates removed (exact hash + near-dup) | P1 | 2026-12-16 | scripts/dedup.py |
