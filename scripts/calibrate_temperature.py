@@ -9,21 +9,22 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
-from torchvision import models
+from pathlib import Path
+import math
+import hashlib
+from split import identities
 from torch.optim import LBFGS
 from tqdm import tqdm
-import sys
-sys.path.insert(0, "scripts")
-from train import SnakeDataset, get_transforms, GROUP_LABELS, LABEL_TO_IDX
+from train import SnakeDataset, get_transforms, GROUP_LABELS, load_model
 
 class TemperatureScaler(nn.Module):
     """Single parameter temperature scaling."""
     def __init__(self):
         super().__init__()
-        self.temperature = nn.Parameter(torch.ones(1) * 1.5)
+        self.log_temperature = nn.Parameter(torch.zeros(1))
     
     def forward(self, logits):
-        return logits / self.temperature
+        return logits / self.log_temperature.exp()
 
 def calibrate_temperature(model, val_loader, device, max_iter=50):
     """Calibrate temperature using NLL on validation set."""
@@ -34,7 +35,7 @@ def calibrate_temperature(model, val_loader, device, max_iter=50):
     all_targets = []
     
     with torch.no_grad():
-        for images, targets, _ in tqdm(val_loader, desc="Collecting logits"):
+        for images, targets, _, _ in tqdm(val_loader, desc="Collecting logits"):
             images = images.to(device)
             targets = targets.to(device)
             logits = model(images)
@@ -46,7 +47,7 @@ def calibrate_temperature(model, val_loader, device, max_iter=50):
     
     # Optimize temperature
     scaler = TemperatureScaler().to(device)
-    optimizer = LBFGS([scaler.temperature], lr=0.01, max_iter=max_iter)
+    optimizer = LBFGS([scaler.log_temperature], lr=0.01, max_iter=max_iter)
     criterion = nn.CrossEntropyLoss()
     
     def eval_loss():
@@ -58,7 +59,7 @@ def calibrate_temperature(model, val_loader, device, max_iter=50):
     
     optimizer.step(eval_loss)
     
-    optimal_temp = scaler.temperature.item()
+    optimal_temp = scaler.log_temperature.exp().item()
     print(f"Optimal temperature: {optimal_temp:.4f}")
     
     # Evaluate calibration
@@ -81,7 +82,7 @@ def compute_ece(probs, targets, n_bins=15):
     confidences, predictions = probs.max(1)
     accuracies = (predictions == targets).float()
     
-    bin_boundaries = torch.linspace(0, 1, n_bins + 1)
+    bin_boundaries = torch.linspace(0, 1, n_bins + 1, device=probs.device)
     bin_lowers = bin_boundaries[:-1]
     bin_uppers = bin_boundaries[1:]
     
@@ -100,49 +101,38 @@ def find_reject_threshold(model, val_loader, device, temperature, target_vch_rat
     """Find reject threshold to achieve target VCH rate on validation set."""
     model.eval()
     
+    if not math.isfinite(temperature) or temperature <= 0 or not 0 <= target_vch_rate <= 1:
+        raise ValueError("Invalid temperature or target VCH rate")
     all_probs = []
     all_targets = []
     
     with torch.no_grad():
-        for images, targets, _ in tqdm(val_loader, desc="Finding threshold"):
+        for images, targets, _, _ in tqdm(val_loader, desc="Finding threshold"):
             images = images.to(device)
             logits = model(images)
             scaled_logits = logits / temperature
             probs = F.softmax(scaled_logits, dim=1)
             all_probs.append(probs)
-            all_targets.append(targets)
-    
-    all_probs = torch.cat(all_probs, dim=0)
-    all_targets = torch.cat(all_targets, dim=0)
-    
-    # VCH: venomous predicted as not_a_snake (index 6)
-    NOT_A_SNAKE_IDX = 6
-    VENOMOUS_IDX = list(range(6))
-    
-    max_probs, max_indices = all_probs.max(1)
-    
-    # Try thresholds from 0.1 to 0.9
-    best_threshold = 0.5
-    best_vch = 1.0
-    
-    for thresh in torch.linspace(0.1, 0.9, 81):
-        # Apply reject: if max_prob < thresh, predict "unsure" (treated as not harmful)
-        pred_with_reject = max_indices.clone()
-        pred_with_reject[max_probs < thresh] = NOT_A_SNAKE_IDX  # Treat unsure as not_a_snake for safety
-        
-        # VCH rate
-        venomous_mask = torch.isin(all_targets, torch.tensor(VENOMOUS_IDX, device=device))
-        vch = (pred_with_reject[venomous_mask] == NOT_A_SNAKE_IDX).float().mean().item()
-        
-        # Coverage (fraction not rejected)
-        coverage = (max_probs >= thresh).float().mean().item()
-        
-        if vch <= target_vch_rate and coverage > (max_probs >= best_threshold).float().mean().item():
-            best_threshold = thresh.item()
-            best_vch = vch
-    
-    print(f"Reject threshold: {best_threshold:.3f} (VCH={best_vch:.4f})")
-    return best_threshold
+            all_targets.append(targets.to(device))
+
+    if not all_probs:
+        raise ValueError("No validation samples for threshold selection")
+    confidence, prediction = torch.cat(all_probs).max(1)
+    negative = GROUP_LABELS.index("not_a_snake")
+    venomous = torch.cat(all_targets) != negative
+    if not venomous.any() or not confidence.isfinite().all():
+        raise ValueError("Threshold needs finite scores and venomous validation examples")
+
+    # First feasible cutoff maximizes coverage. Abstentions never count as negative predictions.
+    wrong = venomous & (prediction == negative)
+    for percent in range(10, 91):
+        threshold = percent / 100
+        accepted = confidence >= threshold
+        rate = (wrong & accepted).sum().item() / venomous.sum().item()
+        if rate <= target_vch_rate and (accepted & venomous).any():
+            print(f"Reject threshold: {threshold:.2f}, VCH={rate:.4f}, coverage={accepted.float().mean().item():.3f}")
+            return threshold
+    raise ValueError("No feasible threshold for target VCH rate")
 
 def main():
     parser = argparse.ArgumentParser(description="Calibrate temperature scaling")
@@ -156,27 +146,16 @@ def main():
     
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
-    # Load model
-    model = models.mobilenet_v3_small(weights=None)
-    in_features = model.classifier[0].in_features
-    model.classifier = nn.Sequential(
-        nn.Linear(in_features, 1280),
-        nn.Hardswish(inplace=True),
-        nn.Dropout(p=0.2),
-        nn.Linear(1280, len(GROUP_LABELS))
-    )
-    
-    checkpoint = torch.load(args.checkpoint, map_location=device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(device).eval()
-    
+    model, checkpoint = load_model(args.checkpoint, device)
+
     # Data
     val_dataset = SnakeDataset(
         Path(args.val_manifest), Path(args.images_root),
         get_transforms(is_train=False), is_train=False
     )
-    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, 
-                          shuffle=False, num_workers=4)
+    if identities(val_dataset.samples) != checkpoint.get("val_ids"):
+        parser.error("Calibration requires the original validation split recorded at training")
+    val_loader = DataLoader(val_dataset, batch_size=args.batch_size)
     
     # Calibrate
     temperature, metrics = calibrate_temperature(model, val_loader, device)
@@ -186,6 +165,7 @@ def main():
     
     # Save calibration
     calibration = {
+        "checkpoint_sha256": hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
         "temperature": temperature,
         "reject_threshold": reject_thresh,
         "val_metrics": metrics,
@@ -196,10 +176,9 @@ def main():
     with open(args.output, "w") as f:
         json.dump(calibration, f, indent=2)
     
-    print(f"\n✅ Calibration saved to {args.output}")
+    print(f"\nCalibration saved to {args.output}")
     print(f"  Temperature: {temperature:.4f}")
     print(f"  Reject threshold: {reject_thresh:.3f}")
 
 if __name__ == "__main__":
-    from pathlib import Path
     main()

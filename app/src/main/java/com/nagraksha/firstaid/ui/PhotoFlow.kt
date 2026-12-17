@@ -30,7 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,37 +51,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nagraksha.firstaid.R
-import com.nagraksha.firstaid.model.DummyClassifier
-import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.util.BlurDetector
 
 @Composable
-fun PhotoFlow(
-    handover: HandoverData,
-    onUpdate: (HandoverData) -> Unit,
-    onPhotoSelected: (Uri) -> Unit
-) {
+internal fun PhotoFlow(photo: Uri?, onPhotoChanged: (Uri?) -> Boolean) {
     val context = LocalContext.current
     var showRetakeDialog by remember { mutableStateOf(false) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var blurAnalysis by remember { mutableStateOf<BlurDetector.BlurAnalysis?>(null) }
 
     val scope = rememberCoroutineScope()
-    val currentCase by rememberUpdatedState(handover)
-    val updateCase by rememberUpdatedState(onUpdate)
+    DisposableEffect(Unit) {
+        onDispose { discardCapture(context, pendingUri) }
+    }
 
     fun acceptPhoto(uri: Uri) {
-        // Run dummy classifier
-        val result = DummyClassifier.classify()
-        // Update handover with photo and model guess
-        val previous = currentCase.snakePhotoUri
-        updateCase(currentCase.copy(
-            snakePhotoUri = uri,
-            modelGuess = result.label,
-            modelConfidence = result.confidence
-        ))
-        if (previous != uri) discardCapture(context, previous)
-        onPhotoSelected(uri)
+        if (!onPhotoChanged(uri)) discardCapture(context, uri)
         pendingUri = null
         showRetakeDialog = false
     }
@@ -105,7 +90,7 @@ fun PhotoFlow(
                     cancelPending()
                     Toast.makeText(context, R.string.photo_unavailable, Toast.LENGTH_SHORT).show()
                 }
-                // Acceptable or good - proceed to classifier
+                // Acceptable or good - attach to this case
                 else -> acceptPhoto(uri)
             }
         }
@@ -148,8 +133,7 @@ fun PhotoFlow(
     }
 
     fun clearPhoto() {
-        discardCapture(context, currentCase.snakePhotoUri)
-        updateCase(currentCase.copy(snakePhotoUri = null, modelGuess = null, modelConfidence = 0f))
+        onPhotoChanged(null)
         blurAnalysis = null
         cancelPending()
     }
@@ -196,8 +180,8 @@ fun PhotoFlow(
         }
     }
 
-    // Photo preview + model guess
-    handover.snakePhotoUri?.let { uri ->
+    // Photo preview
+    photo?.let { uri ->
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
             // Photo preview
             Box(
@@ -257,10 +241,7 @@ fun PhotoFlow(
                 }
             }
 
-            // Model guess card
-            if (handover.modelGuess != null) {
-                Text(stringResource(R.string.demo_photo_result), modifier = Modifier.padding(top = 12.dp))
-            }
+            Text(stringResource(R.string.demo_photo_result), modifier = Modifier.padding(top = 12.dp))
         }
     }
 

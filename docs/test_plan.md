@@ -8,19 +8,22 @@
 
 ## Scope
 
+This is a plan. Physical device checks, clinical approval, verified hospital listings and final model evaluation are pending. Inference checks apply only to the debug instrumentation build. Do not place test calls to emergency services.
+
+
 Test the complete app functionality including:
 - Emergency screen (offline, always accessible)
-- Handover card (bite time, symptoms, photo, model guess)
+- Handover card (bite time, symptoms, photo)
 - Hospital directory (verified ASV only)
 - Myth buster screen
 - About screen
 - Navigation
 - Model inference (TFLite on-device)
-- Photo flow (camera/gallery → blur check → classifier)
+- Photo flow (camera/gallery → blur check → handover)
 
 ---
 
-## Test Environment
+## Proposed test environment
 
 | Environment | Devices | Network |
 |-------------|---------|---------|
@@ -38,10 +41,10 @@ Test the complete app functionality including:
 |----|------|----------|----------|
 | E-01 | Launch app → Emergency screen visible | Screen loads <2s, no network call | P0 |
 | E-02 | Call 108 button → Opens dialer | Dialer opens with "108" | P0 |
-| E-03 | Call 108 in airplane mode | Works (no permission needed) | P0 |
-| E-04 | First-aid steps 1-7 visible | All 7 steps rendered, scrollable | P0 |
+| E-03 | Open Call 108 in airplane mode | Dialer opens or an unavailable message appears. Do not place a call | P0 |
+| E-04 | First-aid steps | All six JSON steps are scrollable | P0 |
 | E-05 | Large text / high contrast | Text ≥16sp, contrast ratio ≥4.5:1 | P0 |
-| E-06 | Safety warning visible | "Never says safe/harmless/non-venomous" | P0 |
+| E-06 | Safety warning visible | Preview limitations visible | P0 |
 | E-07 | Screen reader labels | All elements have content descriptions | P1 |
 | E-08 | Rotate device (portrait locked) | Stays portrait | P1 |
 
@@ -49,7 +52,7 @@ Test the complete app functionality including:
 
 | ID | Test | Expected | Priority |
 |----|------|----------|----------|
-| H-01 | Bite time defaults to now | Shows "Just now" | P0 |
+| H-01 | New case | Bite time shows Unknown | P0 |
 | H-02 | Edit bite time → date/time picker | Picker opens, saves correctly | P0 |
 | H-03 | Future time rejected | Toast shown, not saved | P1 |
 | H-04 | Symptom checklist (6 items) | All toggles work, urgent marked | P0 |
@@ -63,18 +66,18 @@ Test the complete app functionality including:
 |----|------|----------|----------|
 | P-01 | Take photo button → Camera intent | Camera opens | P0 |
 | P-02 | Choose gallery button → Picker | Gallery opens | P0 |
-| P-03 | Blur check on clear photo | "Photo is clear" badge | P0 |
+| P-03 | Choose clear photo | Preview appears without retake dialog | P0 |
 | P-04 | Blur check on blurry photo | "Retake recommended" dialog | P0 |
-| P-05 | Retake dialog → "Use Anyway" | Accepts photo, runs classifier | P0 |
+| P-05 | Select Use photo | Attaches image to handover | P0 |
 | P-06 | Retake dialog → "Retake Photo" | Reopens camera | P0 |
 | P-07 | Photo preview shown | Image displayed, scaled correctly | P0 |
-| P-08 | Model guess card appears | Label + confidence + safety badge | P0 |
-| P-09 | Venomous guess → red badge | "⚠ VENOMOUS GROUP" | P0 |
-| P-10 | Not-a-snake guess → green badge | "✓ Not a snake" | P0 |
-| P-11 | Clear photo (X button) | Removes photo + model guess | P0 |
+| P-08 | Check attached photo | Preview limitation visible, no predictions | P0 |
+| P-09 | Select a symptom, start photo analysis, clear the case immediately | No late photo or symptoms return | P0 |
+| P-10 | Cancel camera or dismiss retake | Existing attachment remains unchanged | P0 |
+| P-11 | Remove photo | Attachment clears, original gallery file remains | P0 |
 | P-12 | **Never blocks first aid** | Emergency screen always accessible | P0 |
 
-### 4. Model Inference
+### 4. Model inference in debug tests
 
 | ID | Test | Expected | Priority |
 |----|------|----------|----------|
@@ -84,20 +87,20 @@ Test the complete app functionality including:
 | M-04 | Temperature scaling applied | Confidence calibrated | P1 |
 | M-05 | Reject threshold works | Low confidence → "unsure" | P1 |
 | M-06 | FP32 and FP16 both load | Both models initialize | P1 |
-| M-07 | Reference I/O match | Python vs Kotlin diff < 1e-4 | P1 |
+| M-07 | Compare 20 reference images | Top class matches. Maximum logit error at most 0.0001 for FP32 and 0.01 for FP16 | P0 |
 
-### 5. Hospital Screen
+### 5. Hospital screen using verified fixtures for actions
 
 | ID | Test | Expected | Priority |
 |----|------|----------|----------|
-| HS-01 | List loads | 9 Tirunelveli hospitals | P0 |
-| HS-02 | Only ASV-verified shown | 5 with ASV, 4 without filtered | P0 |
-| HS-03 | ASV badge green | "ASV Available" with stock info | P0 |
-| HS-04 | No-ASV badge orange | "No ASV - Refer" | P0 |
+| HS-01 | Load current directory | Verification pending, no hospital cards | P0 |
+| HS-02 | Supply verified and unverified test entries | Only phone-verified stock with contact, confirmer and date appears | P0 |
+| HS-03 | Verified fixture | Last confirmed date visible | P0 |
+| HS-04 | Fixture with no stock | Hidden | P0 |
 | HS-05 | Call button → dialer | Hospital phone number | P0 |
 | HS-06 | Map button → Maps app | Opens Google Maps / browser fallback | P0 |
 | HS-07 | No Maps app → browser | https://maps.google.com fallback | P1 |
-| HS-08 | Last confirmed date shown | Format: "Confirmed: Name (YYYY-MM-DD)" | P1 |
+| HS-08 | Stock confirmation date | Matches the fixture | P0 |
 | HS-09 | Disclaimer visible | "Stock can change. Call ahead." | P1 |
 
 ### 6. Myth Buster Screen
@@ -108,7 +111,7 @@ Test the complete app functionality including:
 | MB-02 | Myth (red) + Fact (green) layout | Clear visual distinction | P0 |
 | MB-03 | Protocol reference shown | Section number visible | P1 |
 | MB-04 | Scrollable | All items accessible | P0 |
-| MB-05 | Disclaimer at bottom | "Based on Indian National Snakebite Protocol" | P1 |
+| MB-05 | Before first myth | Draft and pending clinical review visible | P0 |
 
 ### 7. Navigation
 
@@ -126,7 +129,7 @@ Test the complete app functionality including:
 |----|------|----------|----------|
 | A-01 | Version shown | Matches BuildConfig.VERSION_NAME | P1 |
 | A-02 | Safety warning visible | "Cannot identify snakes or rule out danger" | P0 |
-| A-03 | Reviewer name shown | From first_aid_content.json | P1 |
+| A-03 | Review status shown | From first_aid_content.json | P1 |
 | A-04 | Storage note | "Case details stay in memory..." | P1 |
 
 ### 9. Offline / Airplane Mode
@@ -134,9 +137,9 @@ Test the complete app functionality including:
 | ID | Test | Expected | Priority |
 |----|------|----------|----------|
 | O-01 | Full app works offline | All screens, no network calls | P0 |
-| O-02 | Call 108 works offline | Dialer intent (no internet) | P0 |
-| O-03 | Hospital calls work offline | Dialer intent | P0 |
-| O-04 | Maps fallback works offline | Browser intent (may need cached) | P1 |
+| O-02 | Tap Call 108 | Check dialer intent only | P0 |
+| O-03 | Verified hospital fixture | Check dialer intent only | P0 |
+| O-04 | Maps fallback | Check browser intent only. Map loading may require connectivity | P0 |
 
 ### 10. Budget Phone Performance
 
@@ -161,7 +164,7 @@ Test the complete app functionality including:
 
 ## Regression Test Suite (Run at Gate 2)
 
-1. **Full offline run** — All 10 test categories in airplane mode
+1. **Full offline run** — All applicable preview screens in airplane mode
 2. **Model verification** — Compare 20 reference I/O Python vs Kotlin
 3. **Data integrity** — Manifest → split → train → eval pipeline reproduces
 4. **Signed content** — All JSON files have reviewer + date
@@ -187,7 +190,7 @@ Test the complete app functionality including:
 
 | Phase | When | Who |
 |-------|------|-----|
-| Unit tests | Every commit | CI (GitHub Actions) |
+| Unit tests | Every commit | Developer running Gradle and unittest |
 | Integration | Daily | P2 |
 | Device testing | Week 7-8 | P2 + P3 |
 | Gate 2 review | End Week 8 | All |

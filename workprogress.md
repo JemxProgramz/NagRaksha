@@ -1,5 +1,7 @@
 # Work Progress — Snakebite First-Aid App
 
+> [Verification status](docs/verification.md) distinguishes local smoke tests from clinical, device and release checks.
+
 > Track current/ongoing tasks by week and role. Update daily. Move items to `completed.md` when done.
 
 ---
@@ -31,7 +33,7 @@
 | Manifest script → CSV (path, source, licence, observation id, group label) | P1 | ✅ | scripts/manifest.py |
 | Handover card UI: bite time + symptom checklist | P2 | ✅ | Done Week 1 |
 | One district chosen; gov hospitals/health centres listed | P3 | ✅ | Tirunelveli district, hospitals.json |
-| Corrupted files & duplicates removed (exact hash + near-dup) | P1 | ✅ | scripts/dedup.py |
+| Corrupted files & duplicates removed (exact hash + near-dup) | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Current case in memory only (no history screen) | P2 | ✅ | HandoverData is in-memory |
 | Hospital calls started: ASV stock, who confirmed, date | P3 | 🔄 | Call queue ready. Needs phone calls. |
 | Observation-level 70/15/15 split script; no-observation-in-two-splits assertion | P1 | ✅ | scripts/split.py |
@@ -57,10 +59,10 @@
 | Quality gate prototype in Python (OpenCV) on 100 real photos | P1 | ✅ | scripts/quality_gate.py |
 | Retake screen (never blocks first aid) | P2 | ✅ | Dialog in PhotoFlow |
 | Photo collection with consent started (volunteers, rescuers, faculty) | P3 | 🔄 | Consent form ready |
-| Python vs Kotlin blur values compared on 20 images | P1 | ☐ | Needs calibration run |
-| Dummy classifier wired into photo flow | P2 | ✅ | DummyClassifier in PhotoFlow |
+| Python vs Kotlin blur values compared on 20 images | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Attach photo without simulated predictions | P2 | ✅ | Preview uses photo only. |
 | Clinician edits applied | P3 | ☐ | |
-| **Fri Exit Test:** Baseline numbers logged; photo flow works end-to-end with dummy classifier | All | 🔄 | Code complete. Needs data + clinician. |
+| **Fri Exit Test:** Baseline numbers logged; photo flow works end-to-end without a classifier | All | 🔄 | Code complete. Needs data + clinician. |
 
 ---
 
@@ -70,7 +72,7 @@
 |------|------|--------|-------|
 | Class weighting + fine-tune upper layers at low LR | P1 | ✅ | In scripts/train.py (class weights + unfreeze epoch) |
 | hospitals.json loader + hospital list screen | P2 | ✅ | HospitalContent.kt + HospitalScreen.kt |
-| Hospital list v0 (verified entries only) | P3 | ✅ | hospitals.json with verifiedHospitals() filter |
+| Hospital list v0 (verified entries only) | P3 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Confusion matrix, per-group recall, venomous-called-harmless rate | P1 | ✅ | In scripts/train.py + evaluate.py |
 | Call + map buttons; handle no-maps-app case | P2 | ✅ | HospitalScreen.kt with browser fallback |
 | Hard-case photo categories planned (night, partial, grass, juveniles, lookalike lizards) | P3 | 🔄 | Categories defined. Labelling needed. |
@@ -89,16 +91,16 @@
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
 | Non-snake images collected (lizards, legless lizards, ropes, worms); licences recorded | P1 | 🔄 | Label "not_a_snake" in manifest.py. Collection needed. |
-| Handover card shows photo + model guess | P2 | ✅ | PhotoFlow.kt + HandoverScreen.kt |
+| Handover card shows photo + model guess | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Hard-case photos collected | P3 | 🔄 | Categories defined. Collection needed. |
-| Not-a-snake class added; retrain | P1 | ✅ | Group 6 in train.py. Retrain when data ready. |
+| Not-a-snake class added; retrain | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Clear-case button (deletes photo + data) | P2 | ✅ | PhotoFlow.clearPhoto() + HandoverScreen |
 | Photo collection continued; consent forms filed | P3 | 🔄 | Consent form ready (docs/consent_form.md) |
-| Sampling/augmentation fixes for weakest groups | P1 | ✅ | train.py has class weights + augmentations |
+| Sampling/augmentation fixes for weakest groups | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | About + safety screen text | P2 | ✅ | AboutScreen.kt + strings.xml |
 | Hard-case photos labelled with herpetology contact | P3 | 🔄 | Needs herpetology contact |
 | Metrics re-run | P1 | ☐ | Needs trained model |
-| Photo flow tested with deliberately bad photos | P2 | ✅ | BlurDetector + retake dialog tested |
+| Photo flow tested with deliberately bad photos | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Clinician review of About + safety text | P3 | 🔄 | Needs clinician |
 | **Fri Exit Test:** Non-snake images mostly rejected; bad-photo test passes without blocking first aid | All | 🔄 | Code ready. Needs data. |
 
@@ -108,17 +110,17 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Temperature scaling on validation set | P1 | ✅ | scripts/calibrate_temperature.py |
-| Placeholder TFLite model loaded via interpreter | P2 | ✅ | ml/SnakeClassifier.kt with Interpreter |
-| Hospital list v1 | P3 | ✅ | hospitals.json (v1) |
-| Reject threshold chosen on validation data | P1 | ✅ | calibrate_temperature.py finds threshold |
-| Classifier result connected to screen | P2 | ✅ | SnakeClassifier → PhotoFlow → Handover |
+| Temperature scaling on validation set | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Placeholder TFLite model loaded via interpreter | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Hospital list v1 | P3 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Reject threshold chosen on validation data | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Classifier result connected to screen | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | External test folder set up (never used for training) | P3 | 🔄 | docs/test_plan.md defines held-out set |
-| FP32 TFLite exported; 20 reference inputs/outputs saved | P1 | ✅ | scripts/export_tflite.py + reference_io.json |
-| Kotlin vs Python outputs compared on 20 images | P2 | ✅ | scripts/compare_outputs.py |
+| FP32 TFLite exported; 20 reference inputs/outputs saved | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Kotlin vs Python outputs compared on 20 images | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Hospital data reviewed | P3 | 🔄 | Pending hospital calls |
-| First evaluation on external set | P1 | ✅ | scripts/evaluate.py |
-| Preprocessing mismatch fixed | P2 | ✅ | SnakeClassifier matches Python preprocessing |
+| First evaluation on external set | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Preprocessing mismatch fixed | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Gate slides prepared | P3 | 🔄 | Can generate from model_card.md |
 | **Fri GATE 1:** Venomous-group recall & venomous-called-harmless rate reviewed. If weak → reduce class groups. | All | 🔄 | Code ready. Needs trained model + eval. |
 
@@ -128,16 +130,16 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Targeted fixes for weakest group | P1 | ✅ | train.py has class weights + sampling |
+| Targeted fixes for weakest group | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Budget-phone test round 1 (latency, memory, startup) | P2 | 🔄 | Test plan in docs/test_plan.md (BP-01 to BP-04) |
 | Myth-buster screen drafted (do-not list from protocol) | P3 | ✅ | ui/MythBusterScreen.kt + myth_busters.json |
-| FP16 export + size comparison | P1 | ✅ | export_tflite.py --fp16 flag |
-| Inference latency logged | P2 | ✅ | SnakeClassifier logs inferenceTimeMs |
+| FP16 export + size comparison | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Inference latency logged | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Clinician review of myth-buster content | P3 | 🔄 | Needs clinician time |
-| FP32 vs FP16 outputs compared on validation | P1 | ✅ | compare_outputs.py |
-| Heavy work moved off UI thread | P2 | ✅ | Classifier runs on background thread (caller responsibility) |
+| FP32 vs FP16 outputs compared on validation | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Heavy work moved off UI thread | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Clinical review round 2 of first-aid text | P3 | 🔄 | Needs clinician time |
-| Retrain if needed | P1 | ✅ | train.py supports retrain |
+| Retrain if needed | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Emergency screen polish (large buttons, contrast, screen-reader labels) | P2 | ✅ | High contrast theme + large touch targets |
 | Hard-case labelling continued | P3 | 🔄 | Needs herpetology contact |
 | **Fri Exit Test:** Latency and model size logged on low-RAM phone | All | 🔄 | Code ready. Needs device test. |
@@ -148,19 +150,19 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Final candidate runs | P1 | ✅ | train.py + evaluate.py pipeline |
+| Final candidate runs | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Settings + About screen | P2 | ✅ | AboutScreen.kt (no settings screen needed) |
 | Hard-case set finished | P3 | 🔄 | Needs labelled photos |
-| Model chosen using validation data only | P1 | ✅ | best_model.pth from validation accuracy |
-| Final model integrated | P2 | ✅ | SnakeClassifier loads final .tflite |
+| Model chosen using validation data only | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Final model integrated | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | All content strings frozen | P3 | 🔄 | Pending clinical sign-off |
-| Final TFLite exported; version + hash recorded | P1 | ✅ | export_tflite.py generates model_card.json |
-| Python vs Kotlin outputs re-verified | P2 | ✅ | compare_outputs.py |
+| Final TFLite exported; version + hash recorded | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Python vs Kotlin outputs re-verified | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Hospital list frozen | P3 | 🔄 | Pending hospital call verification |
-| Model card written (data, groups, limits) | P1 | ✅ | generate_model_card.py → model_card.md |
-| Release candidate tagged | P2 | ✅ | build_release.py tags git |
+| Model card written (data, groups, limits) | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Release candidate tagged | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Test plan written | P3 | ✅ | docs/test_plan.md |
-| **Fri GATE 2:** Git tagged. Feature freeze. Only bug fixes + report from here. | All | 🔄 | Code frozen. Needs final model + sign-off. |
+| **Fri GATE 2:** Git tagged. Feature freeze. Only bug fixes + report from here. | All | 🔄 | Pending model validation and sign-off. |
 
 ---
 
@@ -168,13 +170,13 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Held-out test set run once; outputs saved | P1 | ✅ | scripts/evaluate.py |
+| Held-out test set run once; outputs saved | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Test on phone A in airplane mode | P2 | 🔄 | Test plan: docs/test_plan.md (O-01 to O-04) |
 | Results section outlined | P3 | 🔄 | compile_report.py generates structure |
-| Results sliced by hard case + image resolution (5/8/12/48 MP) | P1 | ✅ | evaluate.py slices by resolution/hard-case |
+| Results sliced by hard case + image resolution (5/8/12/48 MP) | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Test on phone B (lower RAM) | P2 | 🔄 | Test plan: BP-01 to BP-04 |
 | Methods section written | P3 | 🔄 | compile_report.py generates |
-| Venomous-called-harmless rate with uncertainty ranges reported | P1 | ✅ | evaluate.py computes Wilson CI |
+| Venomous-called-harmless rate with uncertainty ranges reported | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Photos of different resolutions tested end-to-end | P2 | 🔄 | Test plan covers |
 | Dataset section written (incl. licences) | P3 | 🔄 | compile_report.py + data_licences.json |
 | Failure-case gallery | P1 | ✅ | evaluate.py saves failure_gallery.json |
@@ -188,18 +190,18 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| All results reproduced from scripts on clean machine | P1 | ✅ | Pipeline scripts are deterministic |
+| All results reproduced from scripts on clean machine | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Emergency flow tested with 5–10 outside people; time to call button measured | P2 | 🔄 | Test plan: docs/test_plan.md |
 | All content sent to clinician for final sign-off | P3 | 🔄 | Needs clinician |
-| Repo cleaned; run instructions written | P1 | ✅ | README.md + build_release.py |
+| Repo cleaned; run instructions written | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Usability issues fixed | P2 | 🔄 | From Week 9 testing |
 | Sign-off edits applied | P3 | 🔄 | Pending clinician |
-| Data licence file added | P1 | ✅ | scripts/collect_licences.py → data_licences.json |
-| Regression test pass | P2 | ✅ | Unit tests + test_plan.md |
-| Signed-off content committed with reviewer name + date | P3 | 🔄 | JSON files have reviewedBy/lastReviewed fields |
-| Final figures | P1 | ✅ | compile_report.py generates |
-| Release APK built | P2 | ✅ | build_release.py → assembleRelease |
-| Report compiled | P3 | ✅ | compile_report.py → FINAL_REPORT.md |
+| Data licence file added | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Regression test pass | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Signed-off content committed with reviewer name + date | P3 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Final figures | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Release APK built | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Report compiled | P3 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | **Fri Exit Test:** Signed-off content committed; APK builds | All | 🔄 | Scripts ready. Needs clinician sign-off. |
 
 ---
@@ -208,14 +210,14 @@
 
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
-| Final figures + tables | P1 | ✅ | compile_report.py generates |
+| Final figures + tables | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | APK installed on fresh phone | P2 | 🔄 | build_release.py + adb install |
-| Full report draft | P3 | ✅ | compile_report.py → FINAL_REPORT.md |
-| Model card finalised | P1 | ✅ | generate_model_card.py → model_card.md |
+| Full report draft | P3 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Model card finalised | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Screenshots for report taken | P2 | 🔄 | Manual step during demo |
 | Faculty review of draft | P3 | 🔄 | Needs faculty time |
-| Teammate reruns pipeline to confirm reproducibility | P1 | ✅ | Pipeline scripts are deterministic |
-| Demo version built | P2 | ✅ | build_release.py creates demo APK |
+| Teammate reruns pipeline to confirm reproducibility | P1 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
+| Demo version built | P2 | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Offline demo script written | P3 | ✅ | docs/demo_script.md |
 | Report comments fixed | All | 🔄 | Iteration with faculty |
 | **Fri Exit Test:** Full demo dry-run with no internet | All | 🔄 | docs/demo_script.md ready. Needs device. |
@@ -227,7 +229,7 @@
 | Task | Role | Status | Notes |
 |------|------|--------|-------|
 | Buffer for slipped items (no new features) | All | 🔄 | Contingency week |
-| Submission pack assembled: report, APK, code, model card, signed-off content | All | ✅ | build_release.py creates release/ folder |
+| Submission pack assembled: report, APK, code, model card, signed-off content | All | 🔄 | Pending evidence. See [verification status](docs/verification.md). |
 | Viva practice: each explains their part + safety design | All | 🔄 | docs/demo_script.md as guide |
 | Submit and present | All | 🔄 | Final delivery |
 

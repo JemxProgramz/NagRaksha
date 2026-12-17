@@ -1,196 +1,158 @@
-#!/usr/bin/env python3
-"""
-Export PyTorch model to TFLite (FP32 and FP16) with verification.
-Generates reference inputs/outputs for Kotlin comparison.
-"""
+"""Create FP32 and optional FP16 TFLite artifacts and verify logits on validation photos."""
 import argparse
+import base64
+import hashlib
+import io
 import json
-import os
+import math
 from pathlib import Path
-from typing import List, Tuple
+from tempfile import TemporaryDirectory
 
 import numpy as np
+from PIL import Image
 import torch
-import torch.nn as nn
-from torchvision import models
+from torch.utils.data import DataLoader
+from torchvision.transforms.functional import to_pil_image
 
-GROUP_LABELS = [
-    "cobra_type", "krait_type", "russells_viper",
-    "saw_scaled_viper", "pit_viper", "other_venomous", "not_a_snake"
-]
+from compare_outputs import compare_outputs, prediction
+from train import GROUP_LABELS, SnakeDataset, get_transforms, load_model
+from split import identities
 
-def create_model(num_classes: int) -> nn.Module:
-    model = models.mobilenet_v3_small(weights=None)
-    in_features = model.classifier[0].in_features
-    model.classifier = nn.Sequential(
-        nn.Linear(in_features, 1280),
-        nn.Hardswish(inplace=True),
-        nn.Dropout(p=0.2),
-        nn.Linear(1280, num_classes)
-    )
-    return model
 
-def load_checkpoint(model: nn.Module, checkpoint_path: Path, device: torch.device):
-    checkpoint = torch.load(checkpoint_path, map_location=device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    return checkpoint.get("epoch", 0), checkpoint.get("val_metrics", {})
-
-def export_onnx(model: nn.Module, output_path: Path, input_shape: Tuple = (1, 3, 224, 224)):
-    """Export to ONNX as intermediate format."""
-    model.eval()
-    dummy_input = torch.randn(*input_shape)
-    
-    torch.onnx.export(
-        model,
-        dummy_input,
-        output_path,
-        input_names=["input"],
-        output_names=["output"],
-        dynamic_axes={"input": {0: "batch"}, "output": {0: "batch"}},
-        opset_version=13,
-        do_constant_folding=True
-    )
-    print(f"ONNX exported to {output_path}")
-
-def export_tflite_via_onnx(onnx_path: Path, tflite_path: Path, fp16: bool = False):
-    """
-    Convert ONNX to TFLite using tf2onnx + TFLite converter.
-    This is a reference implementation - actual conversion needs TensorFlow installed.
-    """
-    print(f"Converting {onnx_path} to TFLite...")
-    print("Run these commands manually:")
-    print(f"  python -m tf2onnx.convert --input {onnx_path} --output {onnx_path.with_suffix('.tf')} --opset 13")
-    print(f"  Then use TensorFlow Lite converter:")
-    print(f"  import tensorflow as tf")
-    print(f"  converter = tf.lite.TFLiteConverter.from_saved_model('{onnx_path.with_suffix('.tf')}')")
-    if fp16:
-        print(f"  converter.optimizations = [tf.lite.Optimize.DEFAULT]")
-        print(f"  converter.target_spec.supported_types = [tf.float16]")
-    print(f"  tflite_model = converter.convert()")
-    print(f"  open('{tflite_path}', 'wb').write(tflite_model)")
-
-def save_reference_io(model: nn.Module, output_dir: Path, n_samples: int = 20):
-    """Save reference inputs/outputs for Kotlin verification."""
+@torch.no_grad()
+def save_reference_io(model, output_dir, loader, n_samples=20):
+    if n_samples < 1:
+        raise ValueError("Need at least one reference")
     model.eval()
     device = next(model.parameters()).device
-    
-    # Generate random inputs
     references = []
-    for i in range(n_samples):
-        inp = torch.randn(1, 3, 224, 224).to(device)
-        with torch.no_grad():
-            out = model(inp).cpu().numpy()[0]
-        
-        references.append({
-            "index": i,
-            "input": inp[0].cpu().numpy().astype(np.float32).tolist(),  # [3, 224, 224]
-            "output": out.astype(np.float32).tolist(),
-            "predicted_class": int(np.argmax(out)),
-            "confidence": float(np.max(out))
-        })
-    
-    ref_path = output_dir / "reference_io.json"
-    with open(ref_path, "w") as f:
-        json.dump(references, f, indent=2)
-    print(f"Saved {n_samples} reference inputs/outputs to {ref_path}")
+    for images, _, _, paths in loader:
+        for image, path in zip(images, paths):
+            logits = model(image.unsqueeze(0).to(device))[0].cpu().numpy()
+            rgb = (image * torch.tensor([.229, .224, .225])[:, None, None]
+                   + torch.tensor([.485, .456, .406])[:, None, None])
+            png = io.BytesIO()
+            to_pil_image((rgb * 255).round().clamp(0, 255).byte()).save(png, format="PNG")
+            references.append(dict(prediction(len(references), logits), path=path,
+                                   png=base64.b64encode(png.getvalue()).decode("ascii")))
+            if len(references) == n_samples:
+                break
+        if len(references) == n_samples:
+            break
+    if not references:
+        raise ValueError("No reference photos")
+    (output_dir / "reference_io.json").write_text(json.dumps(references), encoding="utf8")
     return references
 
-def verify_model_equivalence(pytorch_model: nn.Module, tflite_path: Path, references: List[dict]):
-    """Verify TFLite outputs match PyTorch (run on device with TFLite interpreter)."""
-    print("To verify on Android device:")
-    print("  1. Push reference_io.json to device")
-    print("  2. Run TFLite inference on each input")
-    print("  3. Compare outputs (max diff should be < 1e-4 for FP32)")
 
-def get_model_info(model: nn.Module) -> dict:
-    total_params = sum(p.numel() for p in model.parameters())
-    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    return {
-        "total_params": total_params,
-        "trainable_params": trainable_params,
-        "model_size_mb": total_params * 4 / 1e6,  # FP32
-        "model_size_mb_fp16": total_params * 2 / 1e6
-    }
+def verify_model_equivalence(tflite_path, references, tolerance):
+    from ai_edge_litert.interpreter import Interpreter
+    interpreter = Interpreter(model_content=tflite_path.read_bytes())
+    interpreter.allocate_tensors()
+    inp, = interpreter.get_input_details()
+    out, = interpreter.get_output_details()
+    if (list(inp["shape"]) != [1, 224, 224, 3] or list(out["shape"]) != [1, 7]
+            or inp["dtype"] != np.float32 or out["dtype"] != np.float32):
+        raise ValueError("Unexpected TFLite I/O shape or dtype")
+    transform = get_transforms(False)
+    actual = []
+    for ref in references:
+        with Image.open(io.BytesIO(base64.b64decode(ref["png"]))) as image:
+            tensor = transform(image).permute(1, 2, 0).unsqueeze(0).contiguous().numpy()
+        interpreter.set_tensor(inp["index"], tensor)
+        interpreter.invoke()
+        actual.append(prediction(ref["index"], interpreter.get_tensor(out["index"])[0]))
+    if not compare_outputs(references, actual, tolerance)[0]:
+        raise ValueError(f"Equivalence failed for {tflite_path.name}")
+
+
+def compress_weights(fp32, target):
+    """Store large constants as half precision while retaining Android float32 kernels and I/O."""
+    import copy
+    import flatbuffers
+    from ai_edge_litert import schema_py_generated as schema
+
+    model = schema.ModelT.InitFromObj(schema.Model.GetRootAsModel(fp32.read_bytes()))
+    graph, = model.subgraphs
+    code = schema.OperatorCodeT()
+    code.builtinCode = code.deprecatedBuiltinCode = schema.BuiltinOperator.DEQUANTIZE
+    code.version = 2
+    model.operatorCodes.append(code)
+    unpack = []
+    for index, tensor in enumerate(list(graph.tensors)):
+        data = model.buffers[tensor.buffer].data
+        if tensor.type != schema.TensorType.FLOAT32 or data is None or len(data) < 4096:
+            continue
+        half = copy.copy(tensor)
+        half.type = schema.TensorType.FLOAT16
+        half.name += b"_fp16"
+        model.buffers[half.buffer].data = np.frombuffer(data, "<f4").astype("<f2").view(np.uint8)
+        tensor.buffer = 0
+        op = schema.OperatorT()
+        op.opcodeIndex = len(model.operatorCodes) - 1
+        op.inputs, op.outputs = [len(graph.tensors)], [index]
+        graph.tensors.append(half)
+        unpack.append(op)
+    if not unpack:
+        raise ValueError("No compressible weights")
+    graph.operators = unpack + graph.operators
+    builder = flatbuffers.Builder(0)
+    builder.Finish(model.Pack(builder), file_identifier=b"TFL3")
+    target.write_bytes(builder.Output())
+
+
+def export_tflite(model, output_dir, references, fp16=False, calibration=None):
+    from onnx2tf import convert
+    with TemporaryDirectory(dir=output_dir) as tmp:
+        work = Path(tmp)
+        onnx = work / "model.onnx"
+        torch.onnx.export(model.cpu().eval(), torch.zeros(1, 3, 224, 224), onnx,
+                          opset_version=18, external_data=False, input_names=["image"],
+                          output_names=["logits"])
+        convert(input_onnx_file_path=str(onnx), output_folder_path=str(work),
+                tflite_backend="flatbuffer_direct", non_verbose=True)
+        artifacts = {"model.onnx": onnx}
+        for bits in ([32, 16] if fp16 else [32]):
+            model_file = work / f"model_float{bits}.tflite"
+            if bits == 16:
+                compress_weights(artifacts["model_fp32.tflite"], model_file)
+            verify_model_equivalence(model_file, references, 1e-4 if bits == 32 else .01)
+            artifacts[f"model_fp{bits}.tflite"] = model_file
+        hashes = {name: hashlib.sha256(file.read_bytes()).hexdigest() for name, file in artifacts.items()}
+        card = {"input_shape": [1, 224, 224, 3], "output_classes": GROUP_LABELS,
+                "preprocessing": "RGB/255, ImageNet mean and std", "output": "logits",
+                "sha256": hashes, "reference_count": len(references), "calibration": calibration}
+        for name, file in artifacts.items():
+            file.replace(output_dir / name)
+        (output_dir / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf8")
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Export model to TFLite")
-    parser.add_argument("--checkpoint", required=True, help="Path to best_model.pth")
-    parser.add_argument("--output-dir", required=True, help="Output directory")
-    parser.add_argument("--fp16", action="store_true", help="Also export FP16")
-    parser.add_argument("--ref-samples", type=int, default=20, help="Reference samples")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--val-manifest", type=Path, default=Path("data/splits/val.csv"))
+    parser.add_argument("--images-root", type=Path, default=Path("data/raw"))
+    parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--fp16", action="store_true")
+    parser.add_argument("--ref-samples", type=int, default=20)
     args = parser.parse_args()
-    
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Load model
-    model = create_model(len(GROUP_LABELS)).to(device)
-    epoch, val_metrics = load_checkpoint(model, Path(args.checkpoint), device)
-    print(f"Loaded checkpoint from epoch {epoch}")
-    print(f"Val accuracy: {val_metrics.get('accuracy', 'N/A')}")
-    
-    model_info = get_model_info(model)
-    print(f"Model params: {model_info['total_params']:,}")
-    print(f"FP32 size: ~{model_info['model_size_mb']:.1f} MB")
-    print(f"FP16 size: ~{model_info['model_size_mb_fp16']:.1f} MB")
-    
-    # Export ONNX
-    onnx_path = output_dir / "model.onnx"
-    export_onnx(model, onnx_path)
-    
-    # Export TFLite (FP32)
-    tflite_fp32 = output_dir / "model_fp32.tflite"
-    export_tflite_via_onnx(onnx_path, tflite_fp32, fp16=False)
-    
-    # Export TFLite (FP16) if requested
-    if args.fp16:
-        tflite_fp16 = output_dir / "model_fp16.tflite"
-        export_tflite_via_onnx(onnx_path, tflite_fp16, fp16=True)
-    
-    # Save reference I/O
-    references = save_reference_io(model, output_dir, args.ref_samples)
-    
-    # Save model card
-    model_card = {
-        "model_name": "NagRaksha Snake Classifier",
-        "architecture": "MobileNetV3-Small",
-        "input_shape": [1, 3, 224, 224],
-        "output_classes": GROUP_LABELS,
-        "num_classes": len(GROUP_LABELS),
-        "training_epoch": epoch,
-        "val_metrics": val_metrics,
-        "model_info": model_info,
-        "exports": {
-            "onnx": str(onnx_path),
-            "tflite_fp32": str(tflite_fp32),
-            "tflite_fp16": str(output_dir / "model_fp16.tflite") if args.fp16 else None,
-            "reference_io": str(output_dir / "reference_io.json")
-        },
-        "preprocessing": {
-            "resize": [224, 224],
-            "normalize_mean": [0.485, 0.456, 0.406],
-            "normalize_std": [0.229, 0.224, 0.225],
-            "input_format": "RGB",
-            "channel_order": "CHW"
-        },
-        "postprocessing": {
-            "temperature_scaling": True,
-            "reject_threshold": 0.5,  # To be calibrated
-            "output_format": "logits (apply softmax)"
-        }
-    }
-    
-    with open(output_dir / "model_card.json", "w") as f:
-        json.dump(model_card, f, indent=2)
-    
-    print(f"\n✅ Export complete. Files in {output_dir}/:")
-    print(f"  model.onnx")
-    print(f"  model_fp32.tflite (run conversion commands above)")
-    if args.fp16:
-        print(f"  model_fp16.tflite (run conversion commands above)")
-    print(f"  reference_io.json")
-    print(f"  model_card.json")
+    model, checkpoint = load_model(args.checkpoint, "cpu")
+    dataset = SnakeDataset(args.val_manifest, args.images_root, get_transforms(False), is_train=False)
+    if identities(dataset.samples) != checkpoint.get("val_ids"):
+        parser.error("Use the original validation set for export references")
+    calibration = None
+    if args.calibration:
+        calibration = json.loads(args.calibration.read_text())
+        if (calibration["group_labels"] != GROUP_LABELS or not 0 <= calibration["reject_threshold"] <= 1
+                or not 0 < calibration["temperature"] < math.inf
+                or calibration["checkpoint_sha256"] != hashlib.sha256(args.checkpoint.read_bytes()).hexdigest()):
+            parser.error("Invalid or mismatched calibration")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    refs = save_reference_io(model, args.output_dir, DataLoader(dataset), args.ref_samples)
+    export_tflite(model, args.output_dir, refs, args.fp16, calibration)
+    print(f"Verified TFLite export in {args.output_dir}")
+
 
 if __name__ == "__main__":
     main()

@@ -6,6 +6,7 @@ Calibrates thresholds on real photos, outputs JSON for Kotlin port.
 import argparse
 import json
 import cv2
+from dedup import image_files
 import numpy as np
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -13,12 +14,16 @@ from typing import Dict, List, Tuple
 
 def laplacian_variance(image: np.ndarray) -> float:
     """Compute Laplacian variance (blur metric). Higher = sharper."""
-    if len(image.shape) == 3:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    else:
-        gray = image
-    laplacian = cv2.Laplacian(gray, cv2.CV_64F)
-    return laplacian.var()
+    h, w = image.shape[:2]
+    scale = min(1, 512 / max(h, w))
+    if scale < 1:
+        image = cv2.resize(image, (max(1, int(w*scale)), max(1, int(h*scale))))
+    if min(image.shape[:2]) < 3:
+        return 0.0
+    gray = image.astype(np.float64)
+    if gray.ndim == 3:
+        gray = gray @ [0.114, 0.587, 0.299]
+    return float(cv2.Laplacian(gray, cv2.CV_64F)[1:-1, 1:-1].var())
 
 
 def exposure_score(image: np.ndarray) -> float:
@@ -117,15 +122,10 @@ def analyze_image(image_path: Path) -> Dict:
 
 def calibrate_thresholds(images_dir: Path, n_samples: int = 100) -> Dict:
     """Analyze n_samples images and suggest thresholds."""
-    image_extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff"}
-    all_images = []
-    for ext in image_extensions:
-        all_images.extend(list(images_dir.rglob(f"*{ext}")))
-        all_images.extend(list(images_dir.rglob(f"*{ext.upper()}")))
-    
+    all_images = image_files(images_dir)
     # Sample randomly
     import random
-    random.shuffle(all_images)
+    random.Random(42).shuffle(all_images)
     sample_images = all_images[:n_samples]
     
     print(f"Analyzing {len(sample_images)} images...")
@@ -153,6 +153,7 @@ def calibrate_thresholds(images_dir: Path, n_samples: int = 100) -> Dict:
             "min": float(np.min(vals)),
             "max": float(np.max(vals)),
             "p10": float(np.percentile(vals, 10)),
+            "p15": float(np.percentile(vals, 15)),
             "p25": float(np.percentile(vals, 25)),
             "p50": float(np.percentile(vals, 50)),
             "p75": float(np.percentile(vals, 75)),

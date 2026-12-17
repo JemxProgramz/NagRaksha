@@ -53,4 +53,7 @@ reports/
 # Local datasets and model outputs
 /data/
 /models/
+/release/
+*.p12
+*.dpapi
 __pycache__/

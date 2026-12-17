@@ -12,9 +12,7 @@ import java.util.concurrent.TimeUnit
 data class HandoverData(
     val biteTimeMillis: Long? = null,
     val symptoms: Set<Symptom> = emptySet(),
-    val snakePhotoUri: Uri? = null,
-    val modelGuess: String? = null,
-    val modelConfidence: Float = 0f
+    val snakePhotoUri: Uri? = null
 ) : Serializable {
 
     fun formattedBiteTime(): String {

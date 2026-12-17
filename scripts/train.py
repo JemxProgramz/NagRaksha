@@ -5,7 +5,11 @@ Supports class weighting, temperature scaling, and TFLite export.
 """
 import argparse
 import json
-import os
+import hashlib
+from PIL import Image
+from reporting import percent
+from split import load_manifest, identities, disjoint
+from manifest import GROUP_LABELS
 import random
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -20,17 +24,6 @@ from torchvision.models import MobileNet_V3_Small_Weights
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.utils.class_weight import compute_class_weight
 from tqdm import tqdm
-
-# Group labels (must match manifest)
-GROUP_LABELS = [
-    "cobra_type",
-    "krait_type",
-    "russells_viper",
-    "saw_scaled_viper",
-    "pit_viper",
-    "other_venomous",
-    "not_a_snake"
-]
 
 LABEL_TO_IDX = {label: i for i, label in enumerate(GROUP_LABELS)}
 IDX_TO_LABEL = {i: label for i, label in enumerate(GROUP_LABELS)}
@@ -51,19 +44,10 @@ class SnakeDataset(Dataset):
         self.transform = transform
         self.is_train = is_train
         
-        # Load manifest
-        import csv
-        self.samples = []
-        with open(manifest_path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                self.samples.append({
-                    "path": row["path"],
-                    "group_label": row["group_label"],
-                    "observation_id": row["observation_id"],
-                    "source": row["source"]
-                })
-        
+        self.samples = load_manifest(manifest_path)
+        if not self.samples:
+            raise ValueError(f"Empty dataset: {manifest_path}")
+
         # Map labels to indices
         self.targets = [LABEL_TO_IDX[s["group_label"]] for s in self.samples]
         
@@ -79,22 +63,24 @@ class SnakeDataset(Dataset):
     
     def __getitem__(self, idx):
         sample = self.samples[idx]
-        img_path = self.images_root / sample["path"]
-        
-        # Load image
-        from PIL import Image
-        try:
-            image = Image.open(img_path).convert("RGB")
-        except Exception as e:
-            print(f"Error loading {img_path}: {e}")
-            # Return a blank image
-            image = Image.new("RGB", (224, 224), color="gray")
-        
+        path = Path(sample["source"]) / sample["path"]
+        if (path.anchor or ".." in path.parts or not sample["source"].strip()
+                or not (self.images_root / path).resolve().is_relative_to(self.images_root.resolve())):
+            raise ValueError(f"Invalid image path: {path}")
+        img_path = self.images_root / path
+        with img_path.open("rb") as f:
+            if sample.get("sha256"):
+                if hashlib.file_digest(f, "sha256").hexdigest() != sample["sha256"].strip().lower():
+                    raise ValueError(f"Image hash mismatch: {img_path}")
+                f.seek(0)
+            with Image.open(f) as original:
+                image = original.convert("RGB")
+
         if self.transform:
             image = self.transform(image)
         
         target = self.targets[idx]
-        return image, target, sample["observation_id"]
+        return image, target, sample["observation_id"], path.as_posix()
 
 
 def get_transforms(is_train: bool, img_size: int = 224):
@@ -118,9 +104,9 @@ def get_transforms(is_train: bool, img_size: int = 224):
         ])
 
 
-def create_model(num_classes: int, freeze_backbone: bool = True) -> nn.Module:
+def create_model(num_classes: int, freeze_backbone: bool = True, pretrained: bool = True) -> nn.Module:
     """Create MobileNetV3-Small with custom classification head."""
-    model = models.mobilenet_v3_small(weights=MobileNet_V3_Small_Weights.IMAGENET1K_V1)
+    model = models.mobilenet_v3_small(weights=MobileNet_V3_Small_Weights.IMAGENET1K_V1 if pretrained else None)
     
     if freeze_backbone:
         for param in model.features.parameters():
@@ -138,6 +124,25 @@ def create_model(num_classes: int, freeze_backbone: bool = True) -> nn.Module:
     return model
 
 
+def load_model(checkpoint_path, device):
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    if checkpoint["class_labels"] != GROUP_LABELS:
+        raise ValueError("Checkpoint label order differs from the manifest")
+    model = create_model(NUM_CLASSES, pretrained=False)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    return model.to(device).eval(), checkpoint
+
+
+def class_metrics(targets, preds):
+    indices = list(range(NUM_CLASSES))
+    report = classification_report(targets, preds, labels=indices, target_names=GROUP_LABELS,
+                                   output_dict=True, zero_division=0)
+    for label in GROUP_LABELS:
+        if not report[label]["support"]:
+            report[label]["recall"] = None
+    return {label: report[label] for label in GROUP_LABELS}, confusion_matrix(targets, preds, labels=indices)
+
+
 def train_one_epoch(
     model: nn.Module,
     loader: DataLoader,
@@ -153,7 +158,7 @@ def train_one_epoch(
     total = 0
     
     pbar = tqdm(loader, desc=f"Epoch {epoch} [Train]")
-    for images, targets, _ in pbar:
+    for images, targets, _, _ in pbar:
         images = images.to(device)
         targets = targets.to(device)
         
@@ -191,7 +196,7 @@ def evaluate(
     
     with torch.no_grad():
         pbar = tqdm(loader, desc=f"[{split_name}]")
-        for images, targets, obs_ids in pbar:
+        for images, targets, obs_ids, _ in pbar:
             images = images.to(device)
             targets = targets.to(device)
             
@@ -212,32 +217,14 @@ def evaluate(
     avg_loss = total_loss / total
     accuracy = 100. * correct / total
     
-    # Per-class metrics
-    report = classification_report(
-        all_targets, all_preds,
-        target_names=GROUP_LABELS,
-        output_dict=True,
-        zero_division=0
-    )
-    
-    # Confusion matrix
-    cm = confusion_matrix(all_targets, all_preds)
-    
-    # Venomous-called-harmless rate (critical safety metric)
-    # Venomous groups: 0-5, Not-a-snake: 6
-    venomous_indices = list(range(6))
-    vch_rate = 0
-    venomous_total = 0
-    for true_label in venomous_indices:
-        venomous_total += sum(1 for t in all_targets if t == true_label)
-        vch_rate += sum(1 for t, p in zip(all_targets, all_preds) if t == true_label and p == 6)
-    
-    vch_rate = vch_rate / venomous_total * 100 if venomous_total > 0 else 0
-    
+    report, cm = class_metrics(all_targets, all_preds)
+    venomous_total = int(cm[:-1].sum())
+    vch_rate = float(cm[:-1, -1].sum()) / venomous_total * 100 if venomous_total else None
+
     metrics = {
         "loss": avg_loss,
         "accuracy": accuracy,
-        "per_class": {GROUP_LABELS[i]: report[GROUP_LABELS[i]] for i in range(NUM_CLASSES)},
+        "per_class": report,
         "confusion_matrix": cm.tolist(),
         "venomous_called_harmless_rate": vch_rate,
         "venomous_total": venomous_total
@@ -246,58 +233,9 @@ def evaluate(
     return avg_loss, accuracy, metrics
 
 
-def export_tflite(model: nn.Module, output_path: Path, input_shape: Tuple = (1, 3, 224, 224)):
-    """Export model to TFLite (FP32)."""
-    model.eval()
-    dummy_input = torch.randn(*input_shape)
-    
-    # Export to ONNX first
-    onnx_path = output_path.with_suffix(".onnx")
-    torch.onnx.export(
-        model,
-        dummy_input,
-        onnx_path,
-        input_names=["input"],
-        output_names=["output"],
-        dynamic_axes={"input": {0: "batch"}, "output": {0: "batch"}},
-        opset_version=13
-    )
-    
-    # Convert ONNX to TFLite using tf2onnx + tflite
-    # This is a placeholder - actual conversion would use tf.lite.TFLiteConverter
-    print(f"ONNX exported to {onnx_path}")
-    print(f"To convert to TFLite, run:")
-    print(f"  python -m tf2onnx.convert --input {onnx_path} --output {output_path.with_suffix('.onnx.tf')} --opset 13")
-    print(f"  Then use TensorFlow Lite converter")
-    
-    # Save PyTorch model for reference
-    torch.save(model.state_dict(), output_path.with_suffix(".pth"))
-    print(f"PyTorch weights saved to {output_path.with_suffix('.pth')}")
-
-
-def save_reference_outputs(model: nn.Module, loader: DataLoader, output_path: Path, n_samples: int = 20):
-    """Save reference inputs/outputs for Kotlin comparison."""
-    model.eval()
-    device = next(model.parameters()).device
-    
-    references = []
-    with torch.no_grad():
-        for images, targets, obs_ids in loader:
-            for i in range(min(len(images), n_samples - len(references))):
-                img = images[i:i+1].to(device)
-                out = model(img).cpu().numpy()[0]
-                references.append({
-                    "observation_id": obs_ids[i],
-                    "input": img[0].cpu().numpy().tolist(),  # [C, H, W]
-                    "output": out.tolist(),
-                    "target": targets[i].item()
-                })
-            if len(references) >= n_samples:
-                break
-    
-    with open(output_path, "w") as f:
-        json.dump(references, f, indent=2)
-    print(f"Saved {len(references)} reference inputs/outputs to {output_path}")
+def format_vch(metrics):
+    rate = metrics["venomous_called_harmless_rate"]
+    return "unavailable" if rate is None else f"{rate:.2f}%"
 
 
 def main():
@@ -344,7 +282,16 @@ def main():
     val_dataset = SnakeDataset(Path(args.val_manifest), images_root, val_transform, is_train=False)
     test_dataset = SnakeDataset(Path(args.test_manifest), images_root, val_transform, is_train=False)
     
+    train_ids, val_ids, test_ids = [identities(dataset.samples)
+                                   for dataset in (train_dataset, val_dataset, test_dataset)]
+    if not disjoint(train_ids, val_ids, test_ids):
+        parser.error("Overlapping observations or images across splits")
+    if args.epochs < 1:
+        parser.error("At least one epoch is required")
+
     # Class weights
+    if set(train_dataset.targets) != set(range(NUM_CLASSES)):
+        parser.error("Training requires examples from all seven classes")
     if args.class_weighting:
         class_weights = compute_class_weight(
             class_weight="balanced",
@@ -394,7 +341,7 @@ def main():
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="max", patience=3, factor=0.5)
     
     # Training loop
-    best_val_acc = 0.0
+    best_val_acc = -1.0
     best_metrics = None
     
     for epoch in range(1, args.epochs + 1):
@@ -403,8 +350,7 @@ def main():
             print(f"\nUnfreezing backbone at epoch {epoch}")
             for param in model.features.parameters():
                 param.requires_grad = True
-            # Recreate optimizer with all params
-            optimizer = optim.AdamW(model.parameters(), lr=args.lr_backbone, weight_decay=args.weight_decay)
+            optimizer.param_groups[0]["lr"] = args.lr_backbone
         
         train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, device, epoch)
         val_loss, val_acc, val_metrics = evaluate(model, val_loader, criterion, device, "Val")
@@ -413,7 +359,7 @@ def main():
         
         print(f"Epoch {epoch}: Train Loss={train_loss:.4f} Acc={train_acc:.2f}% | "
               f"Val Loss={val_loss:.4f} Acc={val_acc:.2f}% | "
-              f"VCH Rate={val_metrics['venomous_called_harmless_rate']:.2f}%")
+              f"VCH Rate={format_vch(val_metrics)}")
         
         # Save best model
         if val_acc > best_val_acc:
@@ -421,13 +367,14 @@ def main():
             best_metrics = val_metrics
             torch.save({
                 "epoch": epoch,
+                "train_ids": train_ids, "val_ids": val_ids,
                 "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "val_acc": val_acc,
                 "val_metrics": val_metrics,
                 "class_labels": GROUP_LABELS
             }, output_dir / "best_model.pth")
-            print(f"  ✓ Saved best model (val_acc={val_acc:.2f}%)")
+            print(f"  Saved best model (val_acc={val_acc:.2f}%)")
     
     # Final evaluation on test set
     print("\n=== Final Test Evaluation ===")
@@ -448,18 +395,16 @@ def main():
         json.dump(all_metrics, f, indent=2)
     
     print(f"\nTest Accuracy: {test_acc:.2f}%")
-    print(f"Venomous-Called-Harmless Rate: {test_metrics['venomous_called_harmless_rate']:.2f}%")
+    print(f"Venomous-Called-Harmless Rate: {format_vch(test_metrics)}")
     print(f"Per-class recall:")
     for label in GROUP_LABELS:
-        print(f"  {label}: {test_metrics['per_class'][label]['recall']:.3f}")
+        print(f"  {label}: {percent(test_metrics['per_class'][label]['recall'])}")
     
-    # Export reference outputs for Kotlin comparison
-    save_reference_outputs(model, test_loader, output_dir / "reference_outputs.json", n_samples=20)
-    
-    # Export TFLite
+    from export_tflite import save_reference_io, export_tflite
+    references = save_reference_io(model, output_dir, val_loader)
     if args.export_tflite:
-        export_tflite(model, output_dir / "model.tflite")
-    
+        export_tflite(model, output_dir, references)
+
     print(f"\nAll outputs saved to {output_dir}/")
 
 

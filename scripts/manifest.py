@@ -7,11 +7,11 @@ import argparse
 import csv
 import hashlib
 import json
-import os
 from pathlib import Path
+from dedup import image_files
 from typing import Dict, List, Optional
 
-# Group labels as agreed with faculty (Week 1)
+# Group labels for the development pipeline
 GROUP_LABELS = [
     "cobra_type",
     "krait_type",
@@ -22,21 +22,18 @@ GROUP_LABELS = [
     "not_a_snake"
 ]
 
-# Source configurations: map source name -> (root_path, licence)
+# Source configurations: per-photo licences come from metadata
 SOURCES = {
     "snake_clef_2023": {
         "path": "data/raw/snake_clef_2023",
-        "licence": "CC-BY-4.0",
         "group_field": "class_name"  # field in metadata to map to group
     },
     "india_biodiversity": {
         "path": "data/raw/india_biodiversity",
-        "licence": "CC-BY-4.0",
         "group_field": "species"
     },
     "wildlife_institute": {
         "path": "data/raw/wildlife_institute",
-        "licence": "Custom (research use)",
         "group_field": "label"
     }
 }
@@ -77,22 +74,12 @@ LABEL_MAP = {
 }
 
 
+LABEL_MAP = {key.casefold(): value for key, value in LABEL_MAP.items()}
+LABEL_MAP.update({label: label for label in GROUP_LABELS})
+
+
 def map_to_group(source_label: str) -> Optional[str]:
-    """Map a source-specific label to our standard group label."""
-    source_label_lower = source_label.lower().strip()
-    
-    # Direct match
-    if source_label in LABEL_MAP:
-        return LABEL_MAP[source_label]
-    if source_label_lower in LABEL_MAP:
-        return LABEL_MAP[source_label_lower]
-    
-    # Partial match for genus/species
-    for key, group in LABEL_MAP.items():
-        if key.lower() in source_label_lower or source_label_lower in key.lower():
-            return group
-    
-    return None
+    return LABEL_MAP.get((source_label or "").strip().casefold())
 
 
 def compute_file_hash(filepath: Path) -> str:
@@ -107,86 +94,42 @@ def compute_file_hash(filepath: Path) -> str:
 def scan_source(source_name: str, config: Dict) -> List[Dict]:
     """Scan a single source directory and return manifest rows."""
     rows = []
-    root = Path(config["path"])
+    root = Path(config["path"]).resolve()
     
     if not root.exists():
         print(f"Warning: Source path {root} does not exist, skipping")
         return rows
     
-    # Look for metadata file (CSV or JSON)
     metadata = {}
-    for meta_file in root.glob("*.csv"):
-        try:
-            import pandas as pd
-            df = pd.read_csv(meta_file)
-            for _, row in df.iterrows():
-                # Assume columns: file_name, label, observation_id
-                file_name = row.get("file_name") or row.get("filename") or row.get("image")
-                label = row.get("label") or row.get("class") or row.get("species")
-                obs_id = row.get("observation_id") or row.get("id") or row.get("obs_id")
-                if file_name:
-                    metadata[file_name] = {"label": label, "observation_id": obs_id}
-            print(f"Loaded metadata from {meta_file}: {len(metadata)} entries")
-            break
-        except Exception as e:
-            print(f"Could not load CSV metadata: {e}")
-    
-    for meta_file in root.glob("*.json"):
-        try:
-            with open(meta_file) as f:
-                data = json.load(f)
-            # Handle different JSON structures
-            if isinstance(data, list):
-                for item in data:
-                    file_name = item.get("file_name") or item.get("filename")
-                    label = item.get("label") or item.get("class")
-                    obs_id = item.get("observation_id") or item.get("id")
-                    if file_name:
-                        metadata[file_name] = {"label": label, "observation_id": obs_id}
-            elif isinstance(data, dict) and "images" in data:
-                for item in data["images"]:
-                    file_name = item.get("file_name")
-                    label = item.get("label")
-                    obs_id = item.get("observation_id")
-                    if file_name:
-                        metadata[file_name] = {"label": label, "observation_id": obs_id}
-            print(f"Loaded metadata from {meta_file}: {len(metadata)} entries")
-            break
-        except Exception as e:
-            print(f"Could not load JSON metadata: {e}")
-    
-    # Scan image files
-    image_extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff"}
-    for img_path in root.rglob("*"):
-        if img_path.suffix.lower() not in image_extensions:
+    for file in sorted(root.iterdir()):
+        if file.suffix.lower() not in {".csv", ".json"}:
             continue
-        
-        rel_path = img_path.relative_to(root)
-        file_name = img_path.name
-        
-        # Get metadata
-        meta = metadata.get(file_name, {})
-        label = meta.get("label", "")
-        obs_id = meta.get("observation_id", f"{source_name}_{hashlib.md5(str(rel_path).encode()).hexdigest()[:8]}")
-        
-        # Map to group
-        group = map_to_group(label) if label else None
-        if not group:
-            # Try parent directory name
-            group = map_to_group(img_path.parent.name)
-        
-        if not group:
-            print(f"Warning: Could not determine group for {rel_path} (label: {label}), skipping")
+        with file.open(encoding="utf-8-sig", newline="") as f:
+            records = csv.DictReader(f) if file.suffix.lower() == ".csv" else json.load(f)
+            if isinstance(records, dict):
+                records = records.get("images", [])
+            for record in records:
+                name = record.get("file_name") or record.get("filename") or record.get("image")
+                if not name:
+                    continue
+                key = Path(name.replace("\\", "/"))
+                if key in metadata:
+                    raise ValueError(f"Ambiguous metadata for {key}")
+                metadata[key] = record
+
+    for image in image_files(root):
+        path = image.relative_to(root)
+        meta = metadata.get(path, {})
+        group = map_to_group(meta.get(config["group_field"]))
+        obs_id = str(meta.get("observation_id") or meta.get("obs_id") or "").strip()
+        licence = str(meta.get("licence") or meta.get("license") or "").strip()
+        if not group or obs_id.lower() in {"", "nan", "none", "null"} or not licence:
+            print(f"Skipping {path}: missing label, observation ID or licence")
             continue
-        
         rows.append({
-            "path": str(rel_path),
-            "source": source_name,
-            "licence": config["licence"],
-            "observation_id": str(obs_id),
-            "group_label": group
+            "path": path.as_posix(), "source": source_name, "licence": licence,
+            "observation_id": obs_id, "group_label": group, "sha256": compute_file_hash(image)
         })
-    
     return rows
 
 
@@ -206,12 +149,14 @@ def main():
         print(f"  Found {len(rows)} images")
         all_rows.extend(rows)
     
+    if not all_rows:
+        parser.error("No eligible photos. Existing manifest left unchanged.")
     # Write CSV
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     
     with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["path", "source", "licence", "observation_id", "group_label"])
+        writer = csv.DictWriter(f, fieldnames=["path", "source", "licence", "observation_id", "group_label", "sha256"])
         writer.writeheader()
         writer.writerows(all_rows)
     

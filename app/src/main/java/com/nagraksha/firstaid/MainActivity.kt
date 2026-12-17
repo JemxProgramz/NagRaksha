@@ -42,6 +42,20 @@ class MainActivity : ComponentActivity() {
 // Keep the case across tab changes and activity recreation, never on disk.
 class CurrentCase : ViewModel() {
     var data by mutableStateOf(HandoverData.empty())
+        private set
+    var generation by mutableIntStateOf(0)
+        private set
+
+    fun clear() {
+        generation++
+        data = HandoverData.empty()
+    }
+
+    fun update(expected: Int, change: (HandoverData) -> HandoverData): Boolean {
+        if (generation != expected) return false
+        data = change(data)
+        return true
+    }
 }
 
 enum class Tab(val label: Int, val icon: Int, val shortLabel: Int = label) {
@@ -67,7 +81,7 @@ fun AppNavHost(currentCase: CurrentCase) {
         NavHost(nav, startDestination = Tab.Aid.name) {
             composable(Tab.Aid.name) { EmergencyScreen() }
             // Handover card (bite time + symptoms)
-            composable(Tab.Case.name) { HandoverScreen(currentCase.data) { currentCase.data = it } }
+            composable(Tab.Case.name) { key(currentCase.generation) { HandoverScreen(currentCase) } }
             composable(Tab.Hospitals.name) { HospitalScreen() }
             composable(Tab.Myths.name) { MythBusterScreen() }
             composable(Tab.About.name) { AboutScreen() }

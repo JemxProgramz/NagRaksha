@@ -4,10 +4,9 @@ Deduplication script: removes corrupted files and duplicates (exact hash + near-
 """
 import argparse
 import hashlib
-import os
 import shutil
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Tuple
 import sys
 
 try:
@@ -44,9 +43,6 @@ def is_corrupted_image(filepath: Path) -> bool:
             return True
         if img.size == 0:
             return True
-        # Check if image is all zeros or all same value
-        if np.std(img) < 1.0:
-            return True
         return False
     except Exception:
         return True
@@ -63,7 +59,7 @@ def perceptual_hash(filepath: Path, hash_size: int = 8) -> str:
             return ""
         
         # Resize to hash_size x hash_size
-        img = cv2.resize(img, (hash_size + 1, hash_size), interpolation=cv2.INTER_AREA)
+        img = cv2.resize(img, (hash_size * 4, hash_size * 4), interpolation=cv2.INTER_AREA)
         
         # Compute DCT
         img = np.float32(img)
@@ -92,11 +88,14 @@ def hamming_distance(hash1: str, hash2: str) -> int:
     if len(hash1) != len(hash2):
         return float('inf')
     
-    # Convert hex to binary
-    bin1 = bin(int(hash1, 16))[2:].zfill(len(hash1) * 4)
-    bin2 = bin(int(hash2, 16))[2:].zfill(len(hash2) * 4)
-    
-    return sum(c1 != c2 for c1, c2 in zip(bin1, bin2))
+    return (int(hash1, 16) ^ int(hash2, 16)).bit_count()
+
+
+def image_files(root: Path):
+    root = root.resolve()
+    extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
+    return sorted(p for p in root.rglob("*") if p.suffix.lower() in extensions
+                  and p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root))
 
 
 def find_duplicates(
@@ -109,129 +108,66 @@ def find_duplicates(
     Find and optionally remove corrupted files and duplicates.
     Returns: (corrupted_count, exact_dup_count, near_dup_count)
     """
-    image_extensions = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
-    
-    # Collect all image files
-    all_files = []
-    for ext in image_extensions:
-        all_files.extend(root.rglob(f"*{ext}"))
-        all_files.extend(root.rglob(f"*{ext.upper()}"))
-    
-    print(f"Scanning {len(all_files)} image files...")
-    
-    # Check for corruption
-    corrupted = []
-    file_hashes: Dict[str, List[Path]] = {}
-    phashes: Dict[str, List[Path]] = {}
-    
-    for filepath in all_files:
-        # Check corruption
-        if is_corrupted_image(filepath):
-            corrupted.append(filepath)
+    root = root.resolve()
+    quarantine = (quarantine_dir or root.with_name(root.name + "-quarantine")).resolve()
+    if quarantine.is_relative_to(root):
+        raise ValueError("Quarantine must be outside the image tree.")
+    if not 0 <= hash_threshold <= 64:
+        raise ValueError("Hash threshold must be between 0 and 64.")
+
+    plan = {"corrupted": [], "exact_dupes": [], "near_dupes": []}
+    hashes = set()
+    retained = []
+    for path in image_files(root):
+        if is_corrupted_image(path):
+            plan["corrupted"].append(path)
             continue
-        
-        # Compute exact hash
-        file_hash = compute_hash(filepath)
-        if file_hash:
-            file_hashes.setdefault(file_hash, []).append(filepath)
-        
-        # Compute perceptual hash
-        phash = perceptual_hash(filepath)
-        if phash:
-            phashes.setdefault(phash, []).append(filepath)
-    
-    # Find exact duplicates (same hash, multiple files)
-    exact_dupes = {h: paths for h, paths in file_hashes.items() if len(paths) > 1}
-    
-    # Find near duplicates (similar perceptual hash)
-    near_dupes = []
-    phash_items = list(phashes.items())
-    for i, (hash1, paths1) in enumerate(phash_items):
-        for hash2, paths2 in phash_items[i+1:]:
-            dist = hamming_distance(hash1, hash2)
-            if dist <= hash_threshold:
-                near_dupes.extend(paths1)
-                near_dupes.extend(paths2)
-    
-    near_dupes = list(set(near_dupes))
-    
-    print(f"\nResults:")
-    print(f"  Corrupted files: {len(corrupted)}")
-    print(f"  Exact duplicate groups: {len(exact_dupes)}")
-    print(f"  Near-duplicate files: {len(near_dupes)}")
-    
-    if dry_run:
-        print("\nDRY RUN - no files removed. Use --apply to actually remove.")
-        if corrupted:
-            print("\nCorrupted files:")
-            for f in corrupted[:10]:
-                print(f"  {f}")
-            if len(corrupted) > 10:
-                print(f"  ... and {len(corrupted) - 10} more")
-        if exact_dupes:
-            print("\nExact duplicate groups (keeping first):")
-            for h, paths in list(exact_dupes.items())[:5]:
-                print(f"  Group {h[:8]}: {[str(p) for p in paths]}")
-        return len(corrupted), sum(len(p)-1 for p in exact_dupes.values()), len(near_dupes)
-    
-    # Apply removals
-    removed_corrupted = 0
-    removed_exact = 0
-    removed_near = 0
-    
-    if quarantine_dir:
-        quarantine_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Remove corrupted
-    for f in corrupted:
-        if quarantine_dir:
-            dest = quarantine_dir / "corrupted" / f.relative_to(root)
+        digest = compute_hash(path)
+        if not digest:
+            raise OSError(f"Cannot hash {path}")
+        if digest in hashes:
+            plan["exact_dupes"].append(path)
+            continue
+        hashes.add(digest)
+        fingerprint = perceptual_hash(path)
+        if fingerprint:
+            if any(hamming_distance(fingerprint, other) <= hash_threshold for other in retained):
+                plan["near_dupes"].append(path)
+            else:
+                retained.append(fingerprint)
+
+    moves = []
+    for reason, paths in plan.items():
+        print(f"{reason}: {len(paths)}")
+        for path in paths:
+            dest = quarantine / reason / path.relative_to(root)
+            print(f"  {path} -> {dest}")
+            if dest.exists() or dest.is_symlink() or not dest.resolve().is_relative_to(quarantine):
+                raise FileExistsError(f"Unsafe quarantine destination: {dest}")
+            moves.append((path, dest))
+    if not dry_run:
+        for path, dest in moves:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(f), str(dest))
-        else:
-            f.unlink()
-        removed_corrupted += 1
-    
-    # Remove exact duplicates (keep first)
-    for paths in exact_dupes.values():
-        for f in paths[1:]:
-            if quarantine_dir:
-                dest = quarantine_dir / "exact_dupes" / f.relative_to(root)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(f), str(dest))
-            else:
-                f.unlink()
-            removed_exact += 1
-    
-    # Remove near duplicates (keep first encountered)
-    seen_phashes = set()
-    for f in all_files:
-        phash = perceptual_hash(f)
-        if phash and phash in seen_phashes:
-            if quarantine_dir:
-                dest = quarantine_dir / "near_dupes" / f.relative_to(root)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(f), str(dest))
-            else:
-                f.unlink()
-            removed_near += 1
-        elif phash:
-            seen_phashes.add(phash)
-    
-    print(f"\nRemoved: {removed_corrupted} corrupted, {removed_exact} exact duplicates, {removed_near} near duplicates")
-    return removed_corrupted, removed_exact, removed_near
+            # Exclusive creation prevents overwriting an earlier quarantine run.
+            with path.open("rb") as source, dest.open("xb") as target:
+                shutil.copyfileobj(source, target)
+            shutil.copystat(path, dest)
+            if not (digest := compute_hash(dest)) or digest != compute_hash(path):
+                raise OSError(f"Quarantine verification failed for {path}")
+            path.unlink()
+    return tuple(len(paths) for paths in plan.values())
 
 
 def main():
     parser = argparse.ArgumentParser(description="Remove corrupted files and duplicates")
     parser.add_argument("root", help="Root directory to scan")
-    parser.add_argument("--apply", action="store_true", help="Actually remove files (default: dry run)")
-    parser.add_argument("--quarantine", help="Move removed files to quarantine directory instead of deleting")
+    parser.add_argument("--apply", action="store_true", help="Quarantine files (default: dry run)")
+    parser.add_argument("--quarantine", help="Destination outside root (default: sibling ROOT-quarantine)")
     parser.add_argument("--hash-threshold", type=int, default=5, help="Hamming distance threshold for near-duplicates (default: 5)")
     args = parser.parse_args()
     
     root = Path(args.root)
-    if not root.exists():
+    if not root.is_dir():
         print(f"Error: {root} does not exist")
         sys.exit(1)
     

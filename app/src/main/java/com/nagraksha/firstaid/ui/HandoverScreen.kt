@@ -18,13 +18,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nagraksha.firstaid.CurrentCase
 import com.nagraksha.firstaid.R
 import com.nagraksha.firstaid.model.HandoverData
 import com.nagraksha.firstaid.model.Symptom
 import java.util.Calendar
 
 @Composable
-internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit) {
+internal fun HandoverScreen(case: CurrentCase) {
+    val generation = case.generation
+    val data = case.data
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
     Page {
@@ -43,7 +46,7 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
                     )
                 }
                 TextButton(onClick = {
-                    pickTime(context, data.biteTimeMillis) { onUpdate(data.copy(biteTimeMillis = it)) }
+                    pickTime(context, data.biteTimeMillis) { time -> case.update(generation) { it.copy(biteTimeMillis = time) } }
                 }) {
                     Text(stringResource(if (data.biteTimeMillis == null) R.string.set_time else R.string.edit_time))
                 }
@@ -65,7 +68,7 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
                     Modifier.fillMaxWidth().heightIn(min = 56.dp) // Minimum touch target
                         .toggleable(selected, role = Role.Checkbox) { checked ->
                             val symptoms = if (checked) data.symptoms + symptom else data.symptoms - symptom
-                            onUpdate(data.copy(symptoms = symptoms))
+                            case.update(generation) { it.copy(symptoms = symptoms) }
                         }.padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -81,12 +84,12 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
         }
         Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodyMedium)
         
-        // Photo flow with blur check and dummy classifier
-        PhotoFlow(
-            handover = data,
-            onUpdate = onUpdate,
-            onPhotoSelected = { /* handled in PhotoFlow */ }
-        )
+        PhotoFlow(data.snakePhotoUri) { uri ->
+            case.update(generation) {
+                if (it.snakePhotoUri != uri) discardCapture(context, it.snakePhotoUri)
+                it.copy(snakePhotoUri = uri)
+            }
+        }
     }
     if (confirmClear) {
         AlertDialog(
@@ -95,8 +98,8 @@ internal fun HandoverScreen(data: HandoverData, onUpdate: (HandoverData) -> Unit
             text = { Text(stringResource(R.string.confirm_clear)) },
             confirmButton = {
                 TextButton(onClick = {
-                    discardCapture(context, data.snakePhotoUri)
-                    onUpdate(HandoverData.empty())
+                    discardCapture(context, case.data.snakePhotoUri)
+                    case.clear()
                     confirmClear = false
                 }) { Text(stringResource(R.string.yes_clear), color = MaterialTheme.colorScheme.error) }
             },

@@ -6,6 +6,7 @@ Follows Google Model Card Toolkit format.
 import argparse
 import json
 from pathlib import Path
+from reporting import format_vch, percent
 from datetime import datetime
 
 def generate_model_card(args):
@@ -34,7 +35,7 @@ def generate_model_card(args):
 **Version:** {args.version}  
 **Date:** {datetime.now().strftime('%Y-%m-%d')}  
 **Authors:** NagRaksha Team (P1: ML, P2: Android, P3: Clinical)  
-**License:** Apache-2.0 (code), CC-BY-4.0 (data where applicable)
+**License:** See the per-photo manifest
 
 ---
 
@@ -46,13 +47,13 @@ def generate_model_card(args):
 **Framework:** PyTorch → ONNX → TensorFlow Lite (FP32/FP16)  
 **Input:** 224×224 RGB image (normalized ImageNet stats)  
 **Output:** 7-class logits (apply softmax + temperature scaling)  
-**Deployment:** Android app (offline, on-device inference)
+**Deployment:** Debug instrumentation only
 
 ---
 
 ## Intended Use
 
-**Primary use:** Emergency handover card in NagRaksha app — shows model guess alongside photo for clinician context.  
+**Primary use:** Developer testing of the offline classifier. Handover only attaches a photo.
 **Not for:** Diagnosis, triage decisions, or replacing clinical judgment.  
 **Safety critical:** Model output **never blocks** access to emergency screen, Call 108, or first-aid steps.  
 **Never says:** "safe", "harmless", "non-venomous" — only adds information, never lowers urgency.
@@ -65,7 +66,7 @@ def generate_model_card(args):
 """
     
     for source, info in data_ready.get("sources", {}).items():
-        card += f"- **{source}**: {info.get('count', 'N/A')} images, licence: {info.get('licence', 'N/A')}\n"
+        card += f"- **{source}**: {info.get('count', 'N/A')} images, licence: {info.get('licences', 'unavailable')}\n"
     
     card += f"""
 ### Group Distribution (Training Split)
@@ -129,23 +130,21 @@ def generate_model_card(args):
 """
     
     overall = eval_results.get("overall", {})
-    card += f"- **Accuracy:** {overall.get('accuracy', 0):.4f}\n"
+    card += f"- **Accuracy:** {percent(overall.get('accuracy'))}\n"
     vch = overall.get('vch_rate', {})
-    card += f"- **VCH Rate:** {vch.get('rate', 0):.4f} ({vch.get('count', 0)}/{vch.get('total', 0)})"
-    card += f" (95% CI: [{vch.get('ci_low', 0):.4f}, {vch.get('ci_high', 0):.4f}])\n"
-    
+    card += f"- **VCH** {format_vch(vch)}\n"
     card += "\n### Per-Class Recall\n"
     for label in ["cobra_type", "krait_type", "russells_viper", "saw_scaled_viper", "pit_viper", "other_venomous", "not_a_snake"]:
-        recall = overall.get('per_class', {}).get(label, {}).get('recall', 0)
-        card += f"- {label}: {recall:.4f}\n"
+        recall = overall.get('per_class', {}).get(label, {}).get('recall')
+        card += f"- {label}: {percent(recall)}\n"
     
     card += "\n### By Resolution\n"
     for res, metrics in eval_results.get("by_resolution", {}).items():
-        card += f"- **{res}** (n={metrics['count']}): acc={metrics['accuracy']:.4f}, VCH={metrics['vch_rate']['rate']:.4f}\n"
+        card += f"- **{res}** (n={metrics['count']}): acc={metrics['accuracy']:.4f}, VCH={percent(metrics['vch_rate']['rate'])}\n"
     
     card += "\n### By Hard Case\n"
     for case, metrics in eval_results.get("by_hard_case", {}).items():
-        card += f"- **{case}** (n={metrics['count']}): acc={metrics['accuracy']:.4f}, VCH={metrics['vch_rate']['rate']:.4f}\n"
+        card += f"- **{case}** (n={metrics['count']}): acc={metrics['accuracy']:.4f}, VCH={percent(metrics['vch_rate']['rate'])}\n"
     
     card += f"""
 ---
@@ -154,7 +153,7 @@ def generate_model_card(args):
 
 1. **Limited training data:** Some groups have <100 images (see Data Readiness)
 2. **Geographic bias:** Training data concentrated in specific regions/states
-3. **Hard cases:** Performance drops on:
+3. **Hard cases:** Further testing needed for
    - Night/low-light photos
    - Partial snake (hidden in grass, foliage)
    - Juvenile snakes (different patterning)
@@ -171,8 +170,8 @@ def generate_model_card(args):
 
 - **Safety first:** Model never lowers urgency; emergency screen always accessible
 - **No "safe" label:** Output is "not_a_snake" or "unsure" — never "harmless"
-- **Clinical sign-off:** All first-aid content reviewed by clinician
-- **Data licences:** Respected per-source; no proprietary data used without permission
+- **Clinical sign-off:** Pending
+- **Data licences:** See the per-image licence records
 - **Privacy:** No personal data collected; photos processed on-device only
 - **Accessibility:** High contrast, large touch targets, screen reader labels
 
@@ -181,9 +180,9 @@ def generate_model_card(args):
 ## Hospital Directory (App Integration)
 
 **District:** {hospitals.get('district', 'Tirunelveli')}, {hospitals.get('state', 'Tamil Nadu')}  
-**Verified hospitals:** {len([h for h in hospitals.get('hospitals', []) if h.get('hasAntiSnakeVenom')])} with confirmed ASV  
-**Total listed:** {len(hospitals.get('hospitals', []))}  
-**Verification method:** Phone calls to each facility (stock, contact, date recorded)  
+**Verification status** {hospitals.get('verifiedBy', 'Pending')}
+**Candidate records** {len(hospitals.get('hospitals', []))}
+**Planned checks** Phone, stock, contact and date
 **Last updated:** {hospitals.get('lastUpdated', '2026-12-17')}
 
 ---
@@ -192,12 +191,9 @@ def generate_model_card(args):
 
 | Property | Value |
 |----------|-------|
-| Model size (FP32) | ~{args.model_size_mb:.1f} MB |
-| Model size (FP16) | ~{args.model_size_mb/2:.1f} MB |
-| Inference time (CPU) | ~{args.inference_ms:.0f} ms |
-| Inference time (GPU delegate) | ~{args.inference_ms/3:.0f} ms |
+| Device latency | Pending measurement |
 | Input resolution | 224×224 |
-| Input format | RGB, CHW, float32 |
+| Input format | RGB, NHWC, float32 |
 | Normalization | ImageNet mean/std |
 | Output | 7 logits (apply softmax) |
 | Temperature | {calibration['temperature']:.4f} |
@@ -205,11 +201,11 @@ def generate_model_card(args):
 
 ---
 
-## Files in Release
+## Development artifacts
 
 - `model_fp32.tflite` — FP32 TensorFlow Lite model
-- `model_fp16.tflite` — FP16 quantized model (smaller, faster)
-- `reference_io.json` — 20 reference inputs/outputs for verification
+- `model_fp16.tflite` — FP16 weights, optional export
+- `reference_io.json` — reference inputs/outputs for verification
 - `model_card.md` — This file
 - `evaluation_results.json` — Full test set metrics
 - `calibration.json` — Temperature + reject threshold
@@ -232,7 +228,7 @@ Generated automatically from evaluation pipeline — do not edit manually.*
 """
     
     output_path = Path(args.output)
-    output_path.write_text(card)
+    output_path.write_text(card, encoding="utf8")
     print(f"Model card written to {output_path}")
 
 def main():
@@ -246,8 +242,6 @@ def main():
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--freeze-epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--model-size-mb", type=float, default=5.2)
-    parser.add_argument("--inference-ms", type=float, default=120)
     parser.add_argument("--output", default="model_card.md", help="Output markdown file")
     args = parser.parse_args()
     

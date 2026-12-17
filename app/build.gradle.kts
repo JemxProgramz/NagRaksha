@@ -11,8 +11,8 @@ android {
         applicationId = "com.nagraksha.firstaid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.0-preview.3"
+        versionCode = 4
+        versionName = "1.0.0-preview.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -39,7 +39,7 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.10"
     }
-    packagingOptions {
+    packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1,LICENSE,LICENSE.txt,NOTICE,NOTICE.txt}"
         }
@@ -61,12 +61,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     
     // TensorFlow Lite
-    implementation("org.tensorflow:tensorflow-lite:2.16.1")
-    implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
-    implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
-    
-    // For FP16 delegation (optional)
-    implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
+    debugImplementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

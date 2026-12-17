@@ -6,10 +6,11 @@ import json
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from reporting import format_vch, percent
 
 def read_file(path: Path) -> str:
     if path.exists():
-        return path.read_text()
+        return path.read_text(encoding="utf8")
     return f"[FILE NOT FOUND: {path}]"
 
 def get_git_log() -> str:
@@ -29,7 +30,7 @@ def main():
     # Title page
     report_sections.append(f"""# NagRaksha Snakebite First-Aid App — Final Report
 
-**Version:** 1.0.0  
+**Status** Development preview
 **Date:** {datetime.now().strftime('%Y-%m-%d')}  
 **Team:** P1 (ML/Data), P2 (Android), P3 (Clinical/Content)  
 **Duration:** 12 weeks (Mon-Fri)  
@@ -42,31 +43,11 @@ def main():
     # 1. Executive Summary
     report_sections.append("""## 1. Executive Summary
 
-NagRaksha is an Android app providing snakebite first-aid guidance for India with on-device snake group classification. The app prioritizes safety: the emergency screen (Call 108 + first-aid steps) works offline and is never blocked by model results. The model only adds information — it never lowers urgency or labels snakes as "safe."
+NagRaksha is an Android preview with local first-aid and myth content, a dialer shortcut, and a temporary handover case. Photos are optional. The release build excludes classification.
 
-**Key achievements:**
-- ✅ Emergency screen with Call 108 (dial intent, no permissions)
-- ✅ 7-step first-aid protocol from Indian National Snakebite Protocol
-- ✅ Handover card (bite time, symptoms, photo, model guess)
-- ✅ Hospital directory (Tirunelveli district, phone-verified ASV)
-- ✅ Myth busters (12 protocol-based contraindications)
-- ✅ On-device ML (MobileNetV3-Small → TFLite, <300ms inference)
-- ✅ Blur detection + retake dialog (never blocks first aid)
-- ✅ Clinical review pipeline for all content
+## 2. Verification status
 
----
-
-## 2. Problem Statement
-
-India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas with delayed hospital access. Key gaps:
-- No offline first-aid reference with protocol-based steps
-- No verified hospital directory with antivenom stock
-- No on-device snake identification for handover context
-- Harmful first-aid myths persist (tourniquets, cutting, suction)
-
-**Solution:** NagRaksha — offline-first Android app combining emergency guidance, verified hospital data, and optional ML-based snake group classification for clinician handover.
-
----
+Clinical review, hospital phone checks, physical device testing and a representative evaluation are pending. Developer model comparisons are separate from the app preview.
 
 ## 3. Methods
 
@@ -94,12 +75,12 @@ India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas
 - **Split:** Observation-level 70/15/15 (no observation overlap)
 - **Test set:** Held-out, never used for training or calibration
 - **Metrics:** Per-class recall, VCH rate with 95% CI, resolution/hard-case slices
-- **Safety threshold:** VCH rate <2% (95% CI upper <5%)
+- **Proposed evaluation target:** VCH rate <2% (95% CI upper <5%)
 
 ### 3.4 App Development
 - **Framework:** Kotlin + Jetpack Compose (Material3)
 - **Min SDK:** 26 (Android 8.0)
-- **ML:** TensorFlow Lite (FP32 + FP16)
+- **Debug tests only** TensorFlow Lite (FP32 + FP16)
 - **Architecture:** Single Activity, Navigation Compose, ViewModel for in-memory case
 - **Safety:** Emergency screen isolated, never blocked, high contrast theme
 
@@ -117,23 +98,22 @@ India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas
         overall = eval_data.get("overall", {})
         report_sections.append(f"""
 ### 4.1 Overall Performance
-- **Accuracy:** {overall.get('accuracy', 0):.2%}
-- **VCH Rate:** {overall.get('vch_rate', {}).get('rate', 0):.2%} ({overall.get('vch_rate', {}).get('count', 0)}/{overall.get('vch_rate', {}).get('total', 0)})
-- **VCH 95% CI:** [{overall.get('vch_rate', {}).get('ci_low', 0):.2%}, {overall.get('vch_rate', {}).get('ci_high', 0):.2%}]
+- **Accuracy:** {percent(overall.get("accuracy"))}
+- **VCH** {format_vch(overall.get('vch_rate', {}))}
 
 ### 4.2 Per-Class Recall
 """)
         for label in ["cobra_type", "krait_type", "russells_viper", "saw_scaled_viper", "pit_viper", "other_venomous", "not_a_snake"]:
-            recall = overall.get('per_class', {}).get(label, {}).get('recall', 0)
-            report_sections.append(f"- **{label}:** {recall:.2%}")
+            recall = overall.get('per_class', {}).get(label, {}).get('recall')
+            report_sections.append(f"- **{label}:** {percent(recall)}")
         
         report_sections.append("\n### 4.3 By Resolution\n")
         for res, metrics in eval_data.get("by_resolution", {}).items():
-            report_sections.append(f"- **{res}** (n={metrics['count']}): Accuracy={metrics['accuracy']:.2%}, VCH={metrics['vch_rate']['rate']:.2%}")
+            report_sections.append(f"- **{res}** (n={metrics['count']}): Accuracy={metrics['accuracy']:.2%}, VCH={percent(metrics['vch_rate']['rate'])}")
         
         report_sections.append("\n### 4.4 By Hard Case\n")
         for case, metrics in eval_data.get("by_hard_case", {}).items():
-            report_sections.append(f"- **{case}** (n={metrics['count']}): Accuracy={metrics['accuracy']:.2%}, VCH={metrics['vch_rate']['rate']:.2%}")
+            report_sections.append(f"- **{case}** (n={metrics['count']}): Accuracy={metrics['accuracy']:.2%}, VCH={percent(metrics['vch_rate']['rate'])}")
     else:
         report_sections.append("[Evaluation results pending — run scripts/evaluate.py]")
     
@@ -148,7 +128,7 @@ India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas
 | Emergency always accessible | Emergency screen is start destination; no gates |
 | No "safe" labels | Model outputs: venomous groups, "not_a_snake", or "unsure" |
 | Model never blocks | Photo flow → retake dialog has "Use Anyway"; first aid always visible |
-| Clinical sign-off | First-aid JSON has `reviewedBy`, `lastReviewed` fields |
+| Clinical sign-off | Pending |
 | Verified hospitals only | `hospitals.json` filtered to phone-confirmed ASV stock |
 | In-memory case | Handover data in ViewModel; cleared on restart or "Clear case" |
 | Offline-first | Zero network calls for core features |
@@ -159,7 +139,7 @@ India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas
 
 1. **Training data:** Limited Indian images for some groups (<100 for pit_viper, other_venomous)
 2. **Geographic scope:** Hospital directory limited to Tirunelveli district
-3. **Hard cases:** Night photos, partial snakes, juveniles, lookalike lizards — lower accuracy
+3. **Hard cases:** Night photos, partial snakes, juveniles and lookalike lizards need separate testing.
 4. **Calibration:** Temperature scaling on validation only; test-time calibration not verified
 5. **Single threshold:** Reject threshold global; per-group may be better
 6. **No snake detection:** Assumes user photographs snake-like object
@@ -191,11 +171,12 @@ India reports ~58,000 snakebite deaths annually (WHO). Most occur in rural areas
 
 ## 9. Reproducibility
 
-All results reproducible from repository:
+Example commands require local licensed images, per-image metadata and dependencies.
 ```bash
 # Data pipeline
+python scripts/dedup.py data/raw --quarantine data/quarantine
+# Review this plan before applying it and regenerating the manifest.
 python scripts/manifest.py --output data/manifest.csv
-python scripts/dedup.py data/raw --apply --quarantine data/quarantine
 python scripts/split.py --manifest data/manifest.csv --output-dir data/splits
 
 # Training
@@ -205,7 +186,7 @@ python scripts/train.py --train-manifest data/splits/train.csv --val-manifest da
 python scripts/calibrate_temperature.py --checkpoint models/exp1/best_model.pth --val-manifest data/splits/val.csv --images-root data/raw
 
 # Export
-python scripts/export_tflite.py --checkpoint models/exp1/best_model.pth --output-dir models/final --fp16
+python scripts/export_tflite.py --checkpoint models/exp1/best_model.pth --output-dir models/final --calibration calibration.json --fp16
 
 # Evaluation
 python scripts/evaluate.py --model models/exp1/best_model.pth --test-manifest data/splits/test.csv --images-root data/raw --output-dir models/final
@@ -227,12 +208,12 @@ python scripts/evaluate.py --model models/exp1/best_model.pth --test-manifest da
     # List key files
     key_files = [
         "app/src/main/java/com/nagraksha/firstaid/MainActivity.kt",
-        "app/src/main/java/com/nagraksha/firstaid/ui/EmergencyScreen.kt",
+        "app/src/main/java/com/nagraksha/firstaid/ui/Guide.kt",
         "app/src/main/java/com/nagraksha/firstaid/ui/HandoverScreen.kt",
         "app/src/main/java/com/nagraksha/firstaid/ui/HospitalScreen.kt",
         "app/src/main/java/com/nagraksha/firstaid/ui/MythBusterScreen.kt",
         "app/src/main/java/com/nagraksha/firstaid/ui/PhotoFlow.kt",
-        "app/src/main/java/com/nagraksha/firstaid/ml/SnakeClassifier.kt",
+        "app/src/debug/java/com/nagraksha/firstaid/ml/SnakeClassifier.kt",
         "app/src/main/java/com/nagraksha/firstaid/util/BlurDetector.kt",
         "app/src/main/res/raw/first_aid_content.json",
         "app/src/main/res/raw/hospitals.json",
@@ -266,10 +247,7 @@ python scripts/evaluate.py --model models/exp1/best_model.pth --test-manifest da
     report_sections.append("""
 
 ### C. Licences
-- **Code:** Apache-2.0
-- **Data (SnakeCLEF, India Biodiversity):** CC-BY-4.0
-- **Data (WII, Volunteers):** Custom (see data_licences.json)
-- **Model card:** CC-BY-4.0
+See the per-photo manifest and licence summary for the local dataset.
 
 ---
 
@@ -278,7 +256,7 @@ python scripts/evaluate.py --model models/exp1/best_model.pth --test-manifest da
     
     # Write report
     report_path = project_root / "FINAL_REPORT.md"
-    report_path.write_text("\n".join(report_sections))
+    report_path.write_text("\n".join(report_sections), encoding="utf8")
     print(f"Report written to {report_path}")
 
 if __name__ == "__main__":

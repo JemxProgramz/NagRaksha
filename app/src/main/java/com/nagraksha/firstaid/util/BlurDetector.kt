@@ -9,7 +9,7 @@ import kotlin.math.max
 
 /**
  * Blur detection using Laplacian variance.
- * Thresholds calibrated from quality_gate.py calibration.
+ * Provisional thresholds pending device calibration.
  * 
  * Returns variance * 1000 as integer for easy comparison.
  */
@@ -54,16 +54,7 @@ object BlurDetector {
             bitmap
         }
         
-        // Convert to grayscale
-        val grayBitmap = Bitmap.createBitmap(scaledBitmap.width, scaledBitmap.height, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(grayBitmap)
-        val paint = android.graphics.Paint()
-        val colorMatrix = android.graphics.ColorMatrix().apply { setSaturation(0f) }
-        paint.colorFilter = android.graphics.ColorMatrixColorFilter(colorMatrix)
-        canvas.drawBitmap(scaledBitmap, 0f, 0f, paint)
-        
-        // Compute Laplacian using convolution
-        val variance = computeLaplacianVariance(grayBitmap)
+        val variance = computeLaplacianVariance(scaledBitmap)
         val varianceScaled = (variance * 1000).toLong()
         
         val result = when {
@@ -80,7 +71,6 @@ object BlurDetector {
         }
         
         if (scaledBitmap != bitmap) scaledBitmap.recycle()
-        grayBitmap.recycle()
         
         return BlurAnalysis(result, varianceScaled, message)
     }

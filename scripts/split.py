@@ -107,32 +107,35 @@ def split_by_observation(
     return train_rows, val_rows, test_rows
 
 
-def verify_splits(
-    train_rows: List[Dict],
-    val_rows: List[Dict],
-    test_rows: List[Dict]
-) -> bool:
-    """Verify no observation appears in multiple splits."""
-    train_obs = set(r["observation_id"] for r in train_rows)
-    val_obs = set(r["observation_id"] for r in val_rows)
-    test_obs = set(r["observation_id"] for r in test_rows)
-    
-    train_val = train_obs & val_obs
-    train_test = train_obs & test_obs
-    val_test = val_obs & test_obs
-    
-    if train_val:
-        print(f"ERROR: {len(train_val)} observations in both train and val: {train_val}")
-    if train_test:
-        print(f"ERROR: {len(train_test)} observations in both train and test: {train_test}")
-    if val_test:
-        print(f"ERROR: {len(val_test)} observations in both val and test: {val_test}")
-    
-    if train_val or train_test or val_test:
-        return False
-    
-    print("✓ Split verification passed: no observation appears in multiple splits")
-    return True
+def identities(rows):
+    ids = set()
+    hashes = set()
+    for row in rows:
+        obs = (row.get("observation_id") or "").strip()
+        digest = (row.get("sha256") or "").strip().lower()
+        if obs.lower() in {"", "nan", "none", "null"} or len(digest) != 64 or any(
+                c not in "0123456789abcdef" for c in digest):
+            raise ValueError(f"Missing observation ID or SHA256 for {row.get('path')}")
+        ids.add(obs)
+        hashes.add(digest)
+    return {"observation_id": sorted(ids), "sha256": sorted(hashes)}
+
+
+def disjoint(*groups):
+    valid = True
+    for field in ("observation_id", "sha256"):
+        seen = set()
+        for group in groups:
+            overlap = seen.intersection(group[field])
+            if overlap:
+                print(f"ERROR: {len(overlap)} shared {field} values across datasets")
+                valid = False
+            seen.update(group[field])
+    return valid
+
+
+def verify_splits(train_rows, val_rows, test_rows):
+    return disjoint(*(identities(rows) for rows in (train_rows, val_rows, test_rows)))
 
 
 def print_group_distribution(rows: List[Dict], split_name: str):
@@ -151,6 +154,8 @@ def main():
     parser.add_argument("--val-ratio", type=float, default=0.15, help="Val ratio")
     parser.add_argument("--test-ratio", type=float, default=0.15, help="Test ratio")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument("--exclude-manifest", type=Path, action="append", default=[],
+                        help="Exclude observations and exact images from another cohort before splitting")
     args = parser.parse_args()
     
     manifest_path = Path(args.manifest)
@@ -161,8 +166,15 @@ def main():
     rows = load_manifest(manifest_path)
     print(f"Loaded {len(rows)} rows")
     
-    # Split
+    # Exclude whole observations, including other photos of a shared image.
     try:
+        excluded = identities([r for file in args.exclude_manifest for r in load_manifest(file)])
+        excluded_hashes = set(excluded["sha256"])
+        excluded_ids = set(excluded["observation_id"])
+        excluded_ids.update(r["observation_id"].strip() for r in rows
+                            if r.get("sha256", "").strip().lower() in excluded_hashes)
+        rows = [r for r in rows if r["observation_id"].strip() not in excluded_ids]
+        identities(rows)
         train_rows, val_rows, test_rows = split_by_observation(
             rows, train_ratio=args.train_ratio, val_ratio=args.val_ratio,
             test_ratio=args.test_ratio, seed=args.seed
@@ -209,7 +221,7 @@ def main():
     with open(output_dir / "split_summary.json", "w") as f:
         json.dump(summary, f, indent=2)
     
-    print(f"\n✓ Splits saved to {output_dir}/")
+    print(f"\nSplits saved to {output_dir}/")
     print(f"  train.csv, val.csv, test.csv")
     print(f"  split_summary.json")
     

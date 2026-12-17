@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HandoverDataTest {
+    @Test
+    fun `clear invalidates pending updates even before recomposition`() {
+        val case = com.nagraksha.firstaid.CurrentCase()
+        val pending = case.generation
+        case.update(pending) { it.copy(symptoms = setOf(Symptom.BLEEDING)) }
+        case.clear()
+        assertFalse(case.update(pending) { it.copy(biteTimeMillis = 123L) })
+        assertEquals(HandoverData.empty(), case.data)
+        assertTrue(case.update(case.generation) { it.copy(biteTimeMillis = 42L) })
+    }
+
 
     @Test
     fun `new cases have no assumed bite time`() {

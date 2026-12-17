@@ -5,39 +5,18 @@ reports venomous-called-harmless rate with uncertainty, failure gallery.
 """
 import argparse
 import json
-import os
 from pathlib import Path
-from typing import Dict, List, Tuple
-
 import numpy as np
 import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader
-from torchvision import models, transforms
-from sklearn.metrics import classification_report, confusion_matrix
-from scipy import stats
 from tqdm import tqdm
+from train import GROUP_LABELS, SnakeDataset, get_transforms, class_metrics, load_model
+from split import identities, disjoint
+from reporting import percent, format_vch
 
-GROUP_LABELS = [
-    "cobra_type", "krait_type", "russells_viper",
-    "saw_scaled_viper", "pit_viper", "other_venomous", "not_a_snake"
-]
-VENOMOUS_IDX = set(range(6))  # 0-5 are venomous
-NOT_A_SNAKE_IDX = 6
+NOT_A_SNAKE_IDX = GROUP_LABELS.index("not_a_snake")
+VENOMOUS_IDX = set(range(NOT_A_SNAKE_IDX))
 
-def load_model(checkpoint_path: Path, num_classes: int, device: torch.device):
-    model = models.mobilenet_v3_small(weights=None)
-    in_features = model.classifier[0].in_features
-    model.classifier = nn.Sequential(
-        nn.Linear(in_features, 1280),
-        nn.Hardswish(inplace=True),
-        nn.Dropout(p=0.2),
-        nn.Linear(1280, num_classes)
-    )
-    checkpoint = torch.load(checkpoint_path, map_location=device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(device).eval()
-    return model
 
 def evaluate_model(model, loader, device, dataset_name="Test"):
     model.eval()
@@ -66,7 +45,7 @@ def compute_vch_rate(targets, preds):
     vch_count = sum(1 for t, p in zip(targets, preds) if t in VENOMOUS_IDX and p == NOT_A_SNAKE_IDX)
     
     if venomous_total == 0:
-        return {"rate": 0.0, "count": 0, "total": 0, "ci_low": 0.0, "ci_high": 0.0}
+        return {"rate": None, "count": 0, "total": 0, "ci_low": None, "ci_high": None}
     
     rate = vch_count / venomous_total
     # Wilson score interval
@@ -179,14 +158,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
     
-    # Load model
-    model = load_model(Path(args.model), len(GROUP_LABELS), device)
-    
-    # Load test data (reuse SnakeDataset from train.py)
-    import sys
-    sys.path.insert(0, "scripts")
-    from train import SnakeDataset, get_transforms
-    
+    model, checkpoint = load_model(args.model, device)
     test_dataset = SnakeDataset(
         Path(args.test_manifest),
         Path(args.images_root),
@@ -194,10 +166,11 @@ def main():
         is_train=False
     )
     
-    # Need to modify SnakeDataset to return paths too
-    # For now, use a simplified version
-    test_loader = DataLoader(test_dataset, batch_size=args.batch_size, 
-                           shuffle=False, num_workers=4)
+    if not checkpoint.get("train_ids") or not checkpoint.get("val_ids"):
+        parser.error("Checkpoint lacks split provenance. Retrain before evaluation.")
+    if not disjoint(checkpoint["train_ids"], checkpoint["val_ids"], identities(test_dataset.samples)):
+        parser.error("Evaluation data overlaps training or validation")
+    test_loader = DataLoader(test_dataset, batch_size=args.batch_size)
     
     # Evaluate
     preds, targets, obs_ids, paths = evaluate_model(model, test_loader, device, "Test")
@@ -205,24 +178,22 @@ def main():
     # Overall metrics
     from sklearn.metrics import accuracy_score
     acc = accuracy_score(targets, preds)
-    report = classification_report(targets, preds, target_names=GROUP_LABELS, output_dict=True, zero_division=0)
-    cm = confusion_matrix(targets, preds)
+    report, cm = class_metrics(targets, preds)
     vch = compute_vch_rate(targets, preds)
     
     print(f"\n=== OVERALL RESULTS ===")
     print(f"Accuracy: {acc:.4f}")
-    print(f"VCH Rate: {vch['rate']:.4f} ({vch['count']}/{vch['total']})")
-    print(f"VCH 95% CI: [{vch['ci_low']:.4f}, {vch['ci_high']:.4f}]")
+    print(f"VCH: {format_vch(vch)}")
     print(f"\nPer-class recall:")
     for label in GROUP_LABELS:
-        print(f"  {label}: {report[label]['recall']:.4f}")
+        print(f"  {label}: {percent(report[label]['recall'])}")
     
     # Resolution slices
     res_slices = slice_by_resolution(paths, targets, preds, obs_ids)
     print(f"\n=== BY RESOLUTION ===")
     for name, metrics in res_slices.items():
         print(f"  {name}: n={metrics['count']}, acc={metrics['accuracy']:.4f}, "
-              f"VCH={metrics['vch_rate']['rate']:.4f}")
+              f"VCH={percent(metrics['vch_rate']['rate'])}")
     
     # Hard case slices
     hard_labels = {}
@@ -233,7 +204,7 @@ def main():
     print(f"\n=== BY HARD CASE ===")
     for name, metrics in hard_slices.items():
         print(f"  {name}: n={metrics['count']}, acc={metrics['accuracy']:.4f}, "
-              f"VCH={metrics['vch_rate']['rate']:.4f}")
+              f"VCH={percent(metrics['vch_rate']['rate'])}")
     
     # Failure gallery
     failure_gallery(paths, targets, preds, obs_ids, Path(args.output_dir))
@@ -246,7 +217,7 @@ def main():
         "overall": {
             "accuracy": float(acc),
             "vch_rate": vch,
-            "per_class": {k: {kk: float(vv) for kk, vv in v.items()} for k, v in report.items()},
+            "per_class": report,
             "confusion_matrix": cm.tolist()
         },
         "by_resolution": res_slices,
@@ -257,7 +228,7 @@ def main():
     with open(output_dir / "evaluation_results.json", "w") as f:
         json.dump(results, f, indent=2)
     
-    print(f"\n✅ Results saved to {output_dir}/evaluation_results.json")
+    print(f"\nResults saved to {output_dir}/evaluation_results.json")
 
 if __name__ == "__main__":
     main()
