@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "lastReviewed": "2026-12-17",
+  "reviewedBy": "Pending clinical sign-off",
+  "source": "Indian National Snakebite Management Protocol - Contraindications",
+  "myths": [
+    {
+      "id": 1,
+      "myth": "Apply a tourniquet or tight ligature above the bite",
+      "fact": "Tourniquets cause tissue damage, compartment syndrome, and do not stop venom spread. They increase risk of amputation.",
+      "protocolRef": "Section 2.4"
+    },
+    {
+      "id": 2,
+      "myth": "Cut or incise the bite wound to drain venom",
+      "fact": "Cutting causes bleeding, infection, nerve/tendon damage, and does not remove significant venom. It worsens outcomes.",
+      "protocolRef": "Section 2.4"
+    },
+    {
+      "id": 3,
+      "myth": "Suck out venom with mouth or suction device",
+      "fact": "Suction removes <1% of venom, introduces oral bacteria, and can cause tissue necrosis. Mechanical devices are ineffective.",
+      "protocolRef": "Section 2.4"
+    },
+    {
+      "id": 4,
+      "myth": "Apply ice or cold packs to the bite",
+      "fact": "Ice causes vasoconstriction, concentrates venom locally, increases tissue damage, and can cause frostbite.",
+      "protocolRef": "Section 2.4"
+    },
+    {
+      "id": 5,
+      "myth": "Use electric shock (stun gun, battery) to neutralize venom",
+      "fact": "No scientific evidence. Causes burns, cardiac arrhythmia, and delays proper treatment.",
+      "protocolRef": "Section 2.4"
+    },
+    {
+      "id": 6,
+      "myth": "Give alcohol, caffeine, or stimulants to keep victim awake",
+      "fact": "Alcohol increases venom absorption and masks neurological symptoms. Caffeine increases heart rate and venom spread.",
+      "protocolRef": "Section 2.5"
+    },
+    {
+      "id": 7,
+      "myth": "Apply traditional pastes, herbs, cow dung, or 'snake stones'",
+      "fact": "No proven efficacy. Introduces infection, delays antivenom, and some substances are toxic.",
+      "protocolRef": "Section 2.5"
+    },
+    {
+      "id": 8,
+      "myth": "Elevate the bitten limb above heart level",
+      "fact": "Elevation increases venom spread to central circulation. Keep limb at or below heart level.",
+      "protocolRef": "Section 2.3"
+    },
+    {
+      "id": 9,
+      "myth": "Chase, catch, or kill the snake for identification",
+      "fact": "Risk of second bite. Photo from safe distance (>3m) is sufficient. Never handle even dead snakes (reflex bite).",
+      "protocolRef": "Section 2.1"
+    },
+    {
+      "id": 10,
+      "myth": "Small/young snakes are less dangerous",
+      "fact": "Juvenile venomous snakes have full venom potency and may inject more venom relative to size. All venomous bites need urgent care.",
+      "protocolRef": "Section 3.1"
+    },
+    {
+      "id": 11,
+      "myth": "If no symptoms in 1 hour, the snake was non-venomous",
+      "fact": "Krait bites can have delayed neurotoxic symptoms (6-12 hours). Viper bites may have delayed coagulopathy. Always observe 24 hours.",
+      "protocolRef": "Section 3.1"
+    },
+    {
+      "id": 12,
+      "myth": "Antivenom causes severe allergic reactions, so avoid it",
+      "fact": "Modern polyvalent ASV is safe. Reaction rate is low (~5%) and manageable. Risk of death without ASV is far higher.",
+      "protocolRef": "Section 4.2"
+    }
+  ]
+}

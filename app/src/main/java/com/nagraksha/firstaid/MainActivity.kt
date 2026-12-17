@@ -48,6 +48,7 @@ enum class Tab(val label: Int, val icon: Int, val shortLabel: Int = label) {
     Aid(R.string.nav_emergency, R.drawable.ic_aid),
     Case(R.string.nav_handover, R.drawable.ic_case, R.string.nav_case),
     Hospitals(R.string.nav_hospitals, R.drawable.ic_hospital, R.string.nav_care),
+    Myths(R.string.nav_myths, R.drawable.ic_myths),
     About(R.string.nav_about, R.drawable.ic_info)
 }
 
@@ -68,6 +69,7 @@ fun AppNavHost(currentCase: CurrentCase) {
             // Handover card (bite time + symptoms)
             composable(Tab.Case.name) { HandoverScreen(currentCase.data) { currentCase.data = it } }
             composable(Tab.Hospitals.name) { HospitalScreen() }
+            composable(Tab.Myths.name) { MythBusterScreen() }
             composable(Tab.About.name) { AboutScreen() }
         }
     }

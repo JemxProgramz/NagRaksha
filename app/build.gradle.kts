@@ -59,6 +59,14 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.7.6")
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
+    
+    // TensorFlow Lite
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
+    implementation("org.tensorflow:tensorflow-lite-task-vision:0.4.4")
+    
+    // For FP16 delegation (optional)
+    implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

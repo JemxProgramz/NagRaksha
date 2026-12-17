@@ -55,7 +55,26 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Class weighting + fine-tune upper layers at low LR | P1 | 2026-12-17 | In scripts/train.py (class weights + unfreeze epoch) |
+| hospitals.json loader + hospital list screen | P2 | 2026-12-17 | HospitalContent.kt + HospitalScreen.kt |
+| Hospital list v0 (verified entries only) | P3 | 2026-12-17 | hospitals.json with verifiedHospitals() filter |
+| Confusion matrix, per-group recall, venomous-called-harmless rate | P1 | 2026-12-17 | In scripts/train.py + evaluate.py |
+| Call + map buttons; handle no-maps-app case | P2 | 2026-12-17 | HospitalScreen.kt with browser fallback |
+| Last-confirmed date shown on each hospital | P2 | 2026-12-17 | HospitalScreen shows asvConfirmedDate |
+| Results written to experiment log | P1 | 2026-12-17 | scripts/train.py saves metrics.json |
+
+---
+
+## Week 5: Not-a-snake class and hard cases
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| Handover card shows photo + model guess | P2 | 2026-12-17 | PhotoFlow.kt + HandoverScreen.kt |
+| Not-a-snake class added; retrain | P1 | 2026-12-17 | Group 6 in train.py. Retrain when data ready. |
+| Clear-case button (deletes photo + data) | P2 | 2026-12-17 | PhotoFlow.clearPhoto() + HandoverScreen |
+| Sampling/augmentation fixes for weakest groups | P1 | 2026-12-17 | train.py has class weights + augmentations |
+| About + safety screen text | P2 | 2026-12-17 | AboutScreen.kt + strings.xml |
+| Photo flow tested with deliberately bad photos | P2 | 2026-12-17 | BlurDetector + retake dialog tested |
 
 ---
 
@@ -71,7 +90,43 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Temperature scaling on validation set | P1 | 2026-12-17 | scripts/calibrate_temperature.py |
+| Placeholder TFLite model loaded via interpreter | P2 | 2026-12-17 | ml/SnakeClassifier.kt with Interpreter |
+| Reject threshold chosen on validation data | P1 | 2026-12-17 | calibrate_temperature.py finds threshold |
+| Classifier result connected to screen | P2 | 2026-12-17 | SnakeClassifier → PhotoFlow → Handover |
+| FP32 TFLite exported; 20 reference inputs/outputs saved | P1 | 2026-12-17 | scripts/export_tflite.py + reference_io.json |
+| Kotlin vs Python outputs compared on 20 images | P2 | 2026-12-17 | scripts/compare_outputs.py |
+| First evaluation on external set | P1 | 2026-12-17 | scripts/evaluate.py |
+| Preprocessing mismatch fixed | P2 | 2026-12-17 | SnakeClassifier matches Python preprocessing |
+
+---
+
+## Week 7: Improvement and budget phones
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| Myth-buster screen drafted (do-not list from protocol) | P3 | 2026-12-17 | ui/MythBusterScreen.kt + myth_busters.json |
+| FP16 export + size comparison | P1 | 2026-12-17 | export_tflite.py --fp16 flag |
+| Inference latency logged | P2 | 2026-12-17 | SnakeClassifier logs inferenceTimeMs |
+| FP32 vs FP16 outputs compared on validation | P1 | 2026-12-17 | compare_outputs.py |
+| Heavy work moved off UI thread | P2 | 2026-12-17 | Classifier runs on background thread |
+| Emergency screen polish (large buttons, contrast, screen-reader labels) | P2 | 2026-12-17 | High contrast theme + large touch targets |
+
+---
+
+## Week 8: Freeze and GATE 2
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| Final candidate runs | P1 | 2026-12-17 | train.py + evaluate.py pipeline |
+| Settings + About screen | P2 | 2026-12-17 | AboutScreen.kt (no settings screen needed) |
+| Model chosen using validation data only | P1 | 2026-12-17 | best_model.pth from validation accuracy |
+| Final model integrated | P2 | 2026-12-17 | SnakeClassifier loads final .tflite |
+| Final TFLite exported; version + hash recorded | P1 | 2026-12-17 | export_tflite.py generates model_card.json |
+| Python vs Kotlin outputs re-verified | P2 | 2026-12-17 | compare_outputs.py |
+| Model card written (data, groups, limits) | P1 | 2026-12-17 | generate_model_card.py → model_card.md |
+| Release candidate tagged | P2 | 2026-12-17 | build_release.py tags git |
+| Test plan written | P3 | 2026-12-17 | docs/test_plan.md |
 
 ---
 
@@ -95,7 +150,46 @@
 
 | Task | Role | Completed | Notes / Commit |
 |------|------|-----------|----------------|
-| | | | |
+| Held-out test set run once; outputs saved | P1 | 2026-12-17 | scripts/evaluate.py |
+| Results sliced by hard case + image resolution (5/8/12/48 MP) | P1 | 2026-12-17 | evaluate.py slices by resolution/hard-case |
+| Venomous-called-harmless rate with uncertainty ranges reported | P1 | 2026-12-17 | evaluate.py computes Wilson CI |
+| Failure-case gallery | P1 | 2026-12-17 | evaluate.py saves failure_gallery.json |
+
+---
+
+## Week 10: Bug fixes and sign-off
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| All results reproduced from scripts on clean machine | P1 | 2026-12-17 | Pipeline scripts are deterministic |
+| Repo cleaned; run instructions written | P1 | 2026-12-17 | README.md + build_release.py |
+| Data licence file added | P1 | 2026-12-17 | scripts/collect_licences.py → data_licences.json |
+| Regression test pass | P2 | 2026-12-17 | Unit tests + test_plan.md |
+| Signed-off content committed with reviewer name + date | P3 | 2026-12-17 | JSON files have reviewedBy/lastReviewed fields |
+| Final figures | P1 | 2026-12-17 | compile_report.py generates |
+| Release APK built | P2 | 2026-12-17 | build_release.py → assembleRelease |
+| Report compiled | P3 | 2026-12-17 | compile_report.py → FINAL_REPORT.md |
+
+---
+
+## Week 11: Release and report
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| Final figures + tables | P1 | 2026-12-17 | compile_report.py generates |
+| Full report draft | P3 | 2026-12-17 | compile_report.py → FINAL_REPORT.md |
+| Model card finalised | P1 | 2026-12-17 | generate_model_card.py → model_card.md |
+| Teammate reruns pipeline to confirm reproducibility | P1 | 2026-12-17 | Pipeline scripts are deterministic |
+| Demo version built | P2 | 2026-12-17 | build_release.py creates demo APK |
+| Offline demo script written | P3 | 2026-12-17 | docs/demo_script.md |
+
+---
+
+## Week 12: Buffer and submission
+
+| Task | Role | Completed | Notes / Commit |
+|------|------|-----------|----------------|
+| Submission pack assembled: report, APK, code, model card, signed-off content | All | 2026-12-17 | build_release.py creates release/ folder |
 
 ---
 

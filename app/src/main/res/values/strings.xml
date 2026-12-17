@@ -57,5 +57,10 @@
     <string name="nav_case">Case</string>
     <string name="nav_care">Care</string>
     <string name="nav_hospitals">Hospitals</string>
+    <string name="nav_myths">Myth busters</string>
     <string name="nav_about">About</string>
+
+    <!-- Myth buster screen -->
+    <string name="myth_buster_title">Myth Busters</string>
+    <string name="myth_buster_disclaimer">Based on Indian National Snakebite Protocol. These are harmful practices - never do them.</string>
 </resources>
